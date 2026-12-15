@@ -14,43 +14,32 @@ Compartilhamento de tela ponto a ponto via **WebRTC** direto no navegador, escri
 
 ## Subindo no seu servidor com Docker Compose
 
-> **Importante:** os navegadores exigem **HTTPS** (contexto seguro) para permitir captura de tela (`getDisplayMedia`). Por isso o `docker-compose.yml` padrão inclui o **Caddy**, que gera e renova automaticamente o certificado Let's Encrypt para o seu DNS.
-
-### Opção 1 — HTTPS automático com Caddy (recomendado)
-
-Aponte o registro **DNS A/AAAA** do seu domínio (ex.: `cast.seudominio.com`) para o IP do servidor com as portas `80` e `443` liberadas:
-
 ```sh
 git clone https://github.com/robertocjunior/quickcast.git
 cd quickcast
 cp .env.example .env
 ```
 
-Edite o `.env` informando o seu DNS:
+Edite o `.env` informando o seu DNS (e a porta se quiser mudar da `8080`):
 
 ```env
 DOMAIN=cast.seudominio.com
+APP_PORT=8080
 ```
 
-Suba os containers:
+Suba o container:
 
 ```sh
 docker compose up -d
 ```
 
-Acesse `https://cast.seudominio.com`.
+### Configuração no Nginx Proxy Manager (NPM)
 
-### Opção 2 — Servidor que já possui proxy reverso (Nginx, Traefik, Caddy ou Cloudflare Tunnel)
+Crie um **Proxy Host** apontando para `<ip-do-server>:8080` com:
 
-Se você já termina TLS no seu servidor, use [`docker-compose.proxy.yml`](docker-compose.proxy.yml):
-
-```sh
-cp .env.example .env
-# Edite DOMAIN=cast.seudominio.com no .env
-docker compose -f docker-compose.proxy.yml up -d
-```
-
-Encaminhe o tráfego HTTPS (incluindo WebSocket `/ws`) do seu proxy para `http://127.0.0.1:8080`.
+1. **Domain Names**: o mesmo domínio configurado em `DOMAIN` (ex.: `cast.seudominio.com`)
+2. **Websockets Support**: **Ativado** (obrigatório para a sinalização WebRTC em `/ws`)
+3. **SSL**: certificado Let's Encrypt com **Force SSL** ativado (os navegadores exigem HTTPS para captura de tela via `getDisplayMedia`)
 
 ---
 
@@ -58,8 +47,9 @@ Encaminhe o tráfego HTTPS (incluindo WebSocket `/ws`) do seu proxy para `http:/
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
-| `DOMAIN` | *(vazio)* | Domínio DNS público (ex.: `cast.seudominio.com`) usado no link encurtado e no TLS do Caddy |
-| `PUBLIC_URL` | `https://${DOMAIN}` | URL base completa para links encurtados (opcional se `DOMAIN` estiver definido) |
+| `DOMAIN` | *(vazio)* | Domínio DNS público (ex.: `cast.seudominio.com`) usado no link encurtado |
+| `APP_PORT` | `8080` | Porta exposta no host pelo `docker-compose.yml` |
+| `PUBLIC_URL` | `https://${DOMAIN}` | URL base completa para links encurtados (opcional quando `DOMAIN` está definido) |
 | `PORT` | `8080` | Porta HTTP interna da aplicação |
 | `MAX_ROOMS` | `100` | Limite máximo de transmissões simultâneas |
 | `MAX_VIEWERS` | `16` | Limite máximo de espectadores por transmissão |

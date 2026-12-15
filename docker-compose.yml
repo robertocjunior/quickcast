@@ -3,40 +3,18 @@ services:
     image: ghcr.io/robertocjunior/quickcast:latest
     container_name: quickcast
     restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
     environment:
-      PORT: "8080"
-      DOMAIN: ${DOMAIN:?Defina DOMAIN no arquivo .env (ex: cast.seudominio.com)}
-      PUBLIC_URL: https://${DOMAIN}
+      DOMAIN: ${DOMAIN:?Defina DOMAIN no .env (ex: cast.seudominio.com)}
       MAX_ROOMS: ${MAX_ROOMS:-100}
       MAX_VIEWERS: ${MAX_VIEWERS:-16}
       STUN_URLS: ${STUN_URLS:-stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}
       TURN_URL: ${TURN_URL:-}
       TURN_USERNAME: ${TURN_USERNAME:-}
       TURN_CREDENTIAL: ${TURN_CREDENTIAL:-}
-    expose:
-      - "8080"
     read_only: true
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
-
-  caddy:
-    image: caddy:2-alpine
-    container_name: quickcast-caddy
-    restart: unless-stopped
-    depends_on:
-      quickcast:
-        condition: service_healthy
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    command: caddy reverse-proxy --from ${DOMAIN:?Defina DOMAIN no arquivo .env} --to quickcast:8080
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
-
-volumes:
-  caddy_data:
-  caddy_config:
