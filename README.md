@@ -8,6 +8,8 @@ Compartilhamento de tela ponto a ponto via **WebRTC** direto no navegador, escri
 - **Código único de 9 dígitos + link curto**: cada transmissão gera um código criptograficamente aleatório (ex.: `482 910 374`) acessível diretamente em `https://seu-dns.com/482910374`.
 - **Múltiplos espectadores simultâneos**: conexão P2P WebRTC criptografada (DTLS-SRTP) para cada espectador, troca de tela sem derrubar o link e pausa rápida de vídeo.
 - **Interface Microsoft Fluent Design 2**: tema claro (Mica) e escuro automático/alternável, suporte a **PT-BR** e **EN**, modo tela cheia, Picture-in-Picture e métricas em tempo real (resolução, FPS e latência).
+- **Áudio sem Discord**: com o **QuickCast Audio** (programa opcional para Windows 11), transmita a tela inteira com todos os sons do PC, menos a call.
+- **Upload sob controle**: o limite de upload é dividido entre os espectadores e recua sozinho quando a conexão satura. Usa o codec mais eficiente que o PC codifica em hardware (AV1, H.265, VP9 ou H.264). A mídia continua 100% ponto a ponto.
 - **Pronto para produção em Docker**: imagem distroless multi-arquitetura (`linux/amd64` e `linux/arm64`) construída e assinada (Sigstore / SLSA) no GitHub Actions.
 
 ---
@@ -40,6 +42,29 @@ Crie um **Proxy Host** apontando para `<ip-do-server>:8080` com:
 1. **Domain Names**: o mesmo domínio configurado em `DOMAIN` (ex.: `cast.seudominio.com`)
 2. **Websockets Support**: **Ativado** (obrigatório para a sinalização WebRTC em `/ws`)
 3. **SSL**: certificado Let's Encrypt com **Force SSL** ativado (os navegadores exigem HTTPS para captura de tela via `getDisplayMedia`)
+
+---
+
+## QuickCast Audio (Windows 11)
+
+Só quem transmite precisa dele. O navegador não consegue excluir um aplicativo da captura; este programa faz isso pela API de *process loopback* do Windows e entrega o áudio à página por `ws://127.0.0.1:47810`, acessível apenas no próprio PC.
+
+1. Baixe `quickcast-audio.exe` na [última release](https://github.com/robertocjunior/quickcast/releases/latest) e abra. Deixe a janela aberta.
+2. No site, escolha **Todo o PC, menos o Discord** em "Áudio da transmissão" e inicie.
+3. Na primeira vez, confirme o site na janela do QuickCast Audio. Se o navegador pedir acesso à rede local, permita também.
+
+| Opção | Descrição |
+| --- | --- |
+| `-exclude` | Executáveis fora da captura, separados por vírgula (padrão: Discord, PTB, Canary, Development e Vesktop). O Windows exclui um aplicativo por vez |
+| `-origin` | Sites liberados sem perguntar, ex.: `https://cast.seudominio.com` |
+
+Os sites permitidos ficam em `%AppData%\QuickCast\origins.json`. O Discord aberto **no navegador** não é excluído; use o aplicativo.
+
+```sh
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o dist/quickcast-audio.exe ./cmd/quickcast-audio
+```
+
+Teste da captura real, no Windows (PowerShell): `$env:QUICKCAST_LIVE=1; go test -v -run TestLiveCapture ./cmd/quickcast-audio`
 
 ---
 
@@ -82,6 +107,7 @@ gh attestation verify oci://ghcr.io/robertocjunior/quickcast:latest -R robertocj
 
 ```sh
 go test -race ./...
+node --test web/test/*.test.js
 go run .
 # Acesse http://localhost:8080
 ```

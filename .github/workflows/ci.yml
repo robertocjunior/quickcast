@@ -40,10 +40,14 @@ jobs:
           if [ -n "$out" ]; then echo "files not formatted with gofmt:"; echo "$out"; exit 1; fi
 
       - name: Vet
-        run: go vet ./...
+        run: |
+          go vet ./...
+          GOOS=windows go vet ./cmd/quickcast-audio
 
       - name: Test
-        run: go test -race -count=1 ./...
+        run: |
+          go test -race -count=1 ./...
+          node --test web/test/*.test.js
 
       # Fails when the code reaches a known vulnerability in a dependency or in
       # the Go standard library (https://go.dev/doc/security/vuln/).
@@ -51,7 +55,9 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
       - name: Build
-        run: CGO_ENABLED=0 go build -trimpath -o quickcast .
+        run: |
+          CGO_ENABLED=0 go build -trimpath -o quickcast .
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o dist/quickcast-audio.exe ./cmd/quickcast-audio
 
   docker-check:
     needs: test

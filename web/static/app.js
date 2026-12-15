@@ -1,6 +1,8 @@
 (() => {
   "use strict";
 
+  const rate = window.QuickCastRate;
+
   const I18N = {
     "pt-BR": {
       pageTitle: "QuickCast — Compartilhamento de tela",
@@ -15,10 +17,25 @@
       qualitySmooth: "Alta fluidez (1080p · 60 fps)",
       qualityLite: "Economia de banda (720p · 30 fps)",
       audioModeLabel: "Áudio da transmissão",
+      contentLabel: "Tipo de conteúdo",
+      contentMotion: "Jogo ou vídeo (prioriza fluidez)",
+      contentDetail: "Texto ou código (prioriza nitidez)",
+      uploadLabel: "Limite de upload",
+      uploadAuto: "Automático — Recomendado",
+      uploadHint: "Total dividido entre todos que assistem. Se sua internet engasgar, escolha cerca de 70% do seu upload.",
       audioModeIsolated: "Somente janela ou aba (ignora Discord/calls)",
+      audioModeHelper: "Todo o PC, menos o Discord (requer QuickCast Audio)",
       audioModeSystem: "Áudio completo do sistema (tela inteira)",
       audioModeOff: "Sem áudio",
       audioModeHint: "Ao compartilhar uma Janela ou Aba, apenas o som dela é enviado (o Discord fica de fora).",
+      helperHint: "Abra o QuickCast Audio no Windows 11 antes de transmitir. Ele captura todos os sons, menos o Discord.",
+      helperDownload: "Baixar QuickCast Audio",
+      helperConnecting: "Procurando o QuickCast Audio...",
+      helperPending: "Confirme a permissão na janela do QuickCast Audio",
+      helperMissing: "Sem áudio — abra o QuickCast Audio neste PC",
+      helperDenied: "Sem áudio — permissão negada; reabra o QuickCast Audio",
+      helperError: "Sem áudio — falha na captura; veja a janela do QuickCast Audio",
+      helperLive: "Áudio ativo (sem Discord)",
       startShare: "Iniciar transmissão",
       muteAudio: "Silenciar áudio",
       unmuteAudio: "Ativar áudio",
@@ -89,10 +106,25 @@
       qualitySmooth: "High smoothness (1080p · 60 fps)",
       qualityLite: "Low bandwidth (720p · 30 fps)",
       audioModeLabel: "Stream audio",
+      contentLabel: "Content type",
+      contentMotion: "Game or video (favors smoothness)",
+      contentDetail: "Text or code (favors sharpness)",
+      uploadLabel: "Upload limit",
+      uploadAuto: "Automatic — Recommended",
+      uploadHint: "Total shared by everyone watching. If your connection chokes, pick about 70% of your upload speed.",
       audioModeIsolated: "Window or tab only (excludes Discord/calls)",
+      audioModeHelper: "Whole PC except Discord (requires QuickCast Audio)",
       audioModeSystem: "Full system audio (entire screen)",
       audioModeOff: "No audio",
       audioModeHint: "When sharing a Window or Tab, only its audio is sent (Discord stays excluded).",
+      helperHint: "Open QuickCast Audio on Windows 11 before sharing. It captures every sound except Discord.",
+      helperDownload: "Download QuickCast Audio",
+      helperConnecting: "Looking for QuickCast Audio...",
+      helperPending: "Confirm the permission in the QuickCast Audio window",
+      helperMissing: "No audio — open QuickCast Audio on this PC",
+      helperDenied: "No audio — permission denied; reopen QuickCast Audio",
+      helperError: "No audio — capture failed; check the QuickCast Audio window",
+      helperLive: "Audio live (no Discord)",
       startShare: "Start sharing",
       muteAudio: "Mute audio",
       unmuteAudio: "Unmute audio",
@@ -158,6 +190,17 @@
     "720p30":  { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }
   };
 
+  const RATE_INTERVAL_MS = 2000;
+
+  const HELPER_STATUS_KEYS = {
+    connecting: "helperConnecting",
+    pending: "helperPending",
+    missing: "helperMissing",
+    denied: "helperDenied",
+    error: "helperError",
+    live: "helperLive"
+  };
+
   const state = {
     lang: "pt-BR",
     config: {
@@ -172,7 +215,13 @@
     localStream: null,
     videoPaused: false,
     hostAudioMuted: false,
-    hostPeers: new Map(), // peerId -> { pc, pendingCandidates, remoteDescSet }
+    hostPeers: new Map(), // peerId -> { pc, pendingCandidates, remoteDescSet, net }
+    hostCodecs: null, // video codecs in order of preference
+    hostBudget: 0, // upload budget in bps, shared by all viewers
+    hostRateTimerId: null,
+    hostNetText: "",
+    helperAudio: null,
+    helperStatus: "",
     hostStartTs: 0,
     hostTimerId: null,
     viewerPC: null,
@@ -199,7 +248,11 @@
     viewViewer: document.getElementById("viewViewer"),
 
     qualitySelect: document.getElementById("qualitySelect"),
+    contentSelect: document.getElementById("contentSelect"),
+    uploadSelect: document.getElementById("uploadSelect"),
     audioModeSelect: document.getElementById("audioModeSelect"),
+    audioModeHint: document.getElementById("audioModeHint"),
+    helperHint: document.getElementById("helperHint"),
     startShareBtn: document.getElementById("startShareBtn"),
 
     joinForm: document.getElementById("joinForm"),
@@ -385,7 +438,13 @@
     }
     const audioTracks = state.localStream.getAudioTracks();
     el.hostAudioBadge.classList.remove("status-neutral", "status-ok", "status-warn");
-    if (audioTracks.length > 0) {
+    if (state.helperAudio && state.helperStatus !== "live") {
+      const waiting = state.helperStatus === "connecting" || state.helperStatus === "pending";
+      el.hostAudioBadge.hidden = false;
+      el.hostAudioBadge.classList.add(waiting ? "status-neutral" : "status-warn");
+      el.hostAudioBadge.textContent = t(HELPER_STATUS_KEYS[state.helperStatus] || "helperConnecting");
+      el.hostMuteAudioBtn.hidden = true;
+    } else if (audioTracks.length > 0) {
       el.hostAudioBadge.hidden = false;
       el.hostMuteAudioBtn.hidden = false;
       if (state.hostAudioMuted) {
@@ -394,7 +453,7 @@
         el.hostMuteAudioLabel.textContent = t("unmuteAudio");
       } else {
         el.hostAudioBadge.classList.add("status-ok");
-        el.hostAudioBadge.textContent = t("audioActive");
+        el.hostAudioBadge.textContent = t(state.helperAudio ? "helperLive" : "audioActive");
         el.hostMuteAudioLabel.textContent = t("muteAudio");
       }
     } else if (el.audioModeSelect.value !== "off") {
@@ -431,6 +490,7 @@
     if (s.width && s.height) parts.push(`${s.width}×${s.height}`);
     if (s.frameRate) parts.push(`${Math.round(s.frameRate)} fps`);
     if (state.localStream.getAudioTracks().length > 0) parts.push("Audio");
+    if (state.hostNetText) parts.push(state.hostNetText);
     el.hostStreamMeta.textContent = parts.join(" · ") || "WebRTC";
   }
 
@@ -455,7 +515,7 @@
     }
     const preset = QUALITY_PRESETS[el.qualitySelect.value] || QUALITY_PRESETS["1080p30"];
     const audioMode = el.audioModeSelect.value || "isolated";
-    const includeAudio = audioMode !== "off";
+    const includeAudio = audioMode === "isolated" || audioMode === "system";
     const includeSystemAudio = audioMode === "system";
     const richConstraints = {
       video: {
@@ -476,26 +536,187 @@
       surfaceSwitching: "include",
       selfBrowserSurface: "exclude"
     };
+    let stream;
     try {
-      return await navigator.mediaDevices.getDisplayMedia(richConstraints);
+      stream = await navigator.mediaDevices.getDisplayMedia(richConstraints);
     } catch (err) {
       // Fallback for browsers that reject extended displayMedia audio/windowAudio/systemAudio options.
       if (err && (err.name === "TypeError" || err.name === "OverconstrainedError")) {
-        return navigator.mediaDevices.getDisplayMedia({
+        stream = await navigator.mediaDevices.getDisplayMedia({
           video: { ...preset },
           audio: includeAudio
         });
+      } else {
+        throw err;
       }
-      throw err;
     }
+
+    const video = stream.getVideoTracks()[0];
+    if (video) {
+      video.contentHint = el.contentSelect.value;
+      // Browsers may ignore systemAudio; the whole screen always carries the calls.
+      if (audioMode === "isolated" && video.getSettings().displaySurface === "monitor") {
+        stream.getAudioTracks().forEach((tr) => {
+          stream.removeTrack(tr);
+          tr.stop();
+        });
+      }
+    }
+    stream.getAudioTracks().forEach((tr) => {
+      tr.contentHint = "music";
+    });
+    if (state.helperAudio) stream.addTrack(state.helperAudio.track);
+    return stream;
+  }
+
+  async function startHelperAudio(stream) {
+    try {
+      state.helperAudio = await window.QuickCastHelperAudio.start((status) => {
+        state.helperStatus = status;
+        updateHostAudioUI();
+      });
+      state.helperAudio.track.contentHint = "music";
+      stream.addTrack(state.helperAudio.track);
+    } catch {
+      showToast(t("helperError"));
+    }
+  }
+
+  function stopHelperAudio() {
+    if (state.helperAudio) state.helperAudio.stop();
+    state.helperAudio = null;
+    state.helperStatus = "";
+  }
+
+  // Asks the browser which codecs this PC encodes in hardware, for the chosen quality.
+  async function loadHostCodecs() {
+    const caps = window.RTCRtpSender && RTCRtpSender.getCapabilities && RTCRtpSender.getCapabilities("video");
+    if (!caps) return null;
+    const preset = QUALITY_PRESETS[el.qualitySelect.value] || QUALITY_PRESETS["1080p30"];
+    const codecs = await Promise.all(caps.codecs.map(async (codec) => {
+      let hardware = false;
+      try {
+        const info = await navigator.mediaCapabilities.encodingInfo({
+          type: "webrtc",
+          video: {
+            contentType: codec.sdpFmtpLine ? `${codec.mimeType};${codec.sdpFmtpLine}` : codec.mimeType,
+            width: preset.width.ideal,
+            height: preset.height.ideal,
+            framerate: preset.frameRate.ideal,
+            bitrate: rate.targetBitrate(el.qualitySelect.value, codec.mimeType)
+          }
+        });
+        hardware = info.supported && info.powerEfficient;
+      } catch {
+        // Not a real codec (rtx, red...) or not supported by this browser.
+      }
+      return { codec, mimeType: codec.mimeType, sdpFmtpLine: codec.sdpFmtpLine, hardware };
+    }));
+    return rate.sortCodecs(codecs).map((c) => c.codec);
+  }
+
+  function uploadLimit() {
+    return Number(el.uploadSelect.value) * 1_000_000;
+  }
+
+  // Applies each viewer's share of the upload. Runs on every join and leave, so
+  // the others make room before the newcomer starts.
+  function applyBitrates() {
+    const quality = el.qualitySelect.value;
+    const peers = Array.from(state.hostPeers, ([id, entry]) => ({
+      id,
+      target: rate.targetBitrate(quality, entry.net.codec),
+      limit: entry.net.limit
+    }));
+    const caps = rate.allocate(peers, state.hostBudget);
+    const preset = QUALITY_PRESETS[quality] || QUALITY_PRESETS["1080p30"];
+    for (const [id, entry] of state.hostPeers) {
+      for (const sender of entry.pc.getSenders()) {
+        if (!sender.track) continue;
+        const params = sender.getParameters();
+        if (!params.encodings || params.encodings.length === 0) continue;
+        const enc = params.encodings[0];
+        if (sender.track.kind === "audio") {
+          if (enc.maxBitrate === rate.AUDIO_BPS) continue;
+          enc.maxBitrate = rate.AUDIO_BPS;
+          enc.priority = "high";
+        } else {
+          const cap = caps.get(id);
+          if (enc.maxBitrate && Math.abs(enc.maxBitrate - cap) < cap * 0.03) continue;
+          enc.maxBitrate = cap;
+          enc.maxFramerate = preset.frameRate.max;
+          params.degradationPreference =
+            el.contentSelect.value === "detail" ? "maintain-resolution" : "balanced";
+        }
+        sender.setParameters(params).catch(() => {});
+      }
+    }
+    return caps;
+  }
+
+  async function samplePeer(entry) {
+    const stats = await entry.pc.getStats();
+    const net = entry.net;
+    const sample = { loss: 0, rtt: 0, baseRtt: 0, sentBps: 0 };
+    let available = 0;
+    let limited = false;
+    stats.forEach((report) => {
+      if (report.type === "outbound-rtp") {
+        const prev = net.sent.get(report.id);
+        if (prev && report.timestamp > prev.timestamp) {
+          sample.sentBps += ((report.bytesSent - prev.bytes) * 8000) / (report.timestamp - prev.timestamp);
+        }
+        net.sent.set(report.id, { bytes: report.bytesSent, timestamp: report.timestamp });
+        if (report.kind === "video") {
+          limited = report.qualityLimitationReason === "bandwidth";
+          const codec = stats.get(report.codecId);
+          if (codec) net.codec = codec.mimeType;
+        }
+      } else if (report.type === "remote-inbound-rtp" && report.kind === "video") {
+        sample.loss = report.fractionLost || 0;
+      } else if (report.type === "candidate-pair" && report.nominated && report.state === "succeeded") {
+        sample.rtt = report.currentRoundTripTime || 0;
+        available = report.availableOutgoingBitrate || 0;
+      }
+    });
+    if (sample.rtt > 0) net.baseRtt = Math.min(net.baseRtt || sample.rtt, sample.rtt);
+    sample.baseRtt = net.baseRtt;
+    // Room to grow: the estimate rises again when this viewer's link improves.
+    net.limit = limited && available ? Math.max(available * 1.5, 1_000_000) : 0;
+    return sample;
+  }
+
+  async function updateRates() {
+    const entries = Array.from(state.hostPeers.values()).filter((e) => e.pc.connectionState === "connected");
+    const samples = (await Promise.all(entries.map((e) => samplePeer(e).catch(() => null)))).filter(Boolean);
+    if (state.mode !== "host") return;
+    const sentBps = samples.reduce((sum, s) => sum + s.sentBps, 0);
+    const wantedBps = entries.reduce(
+      (sum, e) => sum + rate.targetBitrate(el.qualitySelect.value, e.net.codec) + rate.AUDIO_BPS, 0);
+    state.hostBudget = rate.nextBudget(state.hostBudget, {
+      congested: rate.isCongested(samples), sentBps, wantedBps, limit: uploadLimit()
+    });
+    applyBitrates();
+
+    const codecs = new Set(entries.map((e) => e.net.codec.replace("video/", "")).filter(Boolean));
+    state.hostNetText = entries.length > 0
+      ? [`↑ ${(sentBps / 1e6).toFixed(1)} Mbps`, ...codecs].join(" · ")
+      : "";
+    updateHostStreamMeta();
   }
 
   async function startHosting() {
     el.startShareBtn.disabled = true;
     try {
       const stream = await captureScreen();
-      const res = await fetch("/api/rooms", { method: "POST" });
+      if (el.audioModeSelect.value === "helper") await startHelperAudio(stream);
+      state.hostCodecs = await loadHostCodecs().catch(() => null);
+      const res = await fetch("/api/rooms", { method: "POST" }).catch((err) => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        throw err;
+      });
       if (!res.ok) {
+        stopHelperAudio();
         stream.getTracks().forEach((tr) => tr.stop());
         const errBody = await res.json().catch(() => ({}));
         showToast(errBody.error || t("errConnTitle"));
@@ -521,10 +742,14 @@
       updateHostAudioUI();
       updateHostStreamMeta();
       startHostTimer();
+      state.hostBudget = uploadLimit() || rate.START_BUDGET_BPS;
+      clearInterval(state.hostRateTimerId);
+      state.hostRateTimerId = setInterval(() => updateRates().catch(() => {}), RATE_INTERVAL_MS);
       setView("host");
 
       connectHostSignaling();
     } catch (err) {
+      stopHelperAudio();
       if (err && err.message === "UNSUPPORTED") {
         showToast(t("errUnsupported"));
       } else {
@@ -604,11 +829,23 @@
     closeHostPeer(peerId);
 
     const pc = new RTCPeerConnection({ iceServers: state.config.iceServers });
-    const entry = { pc, pendingCandidates: [], remoteDescSet: false };
+    const entry = {
+      pc,
+      pendingCandidates: [],
+      remoteDescSet: false,
+      net: { codec: "", limit: 0, baseRtt: 0, sent: new Map() }
+    };
     state.hostPeers.set(peerId, entry);
 
     state.localStream.getTracks().forEach((track) => {
-      pc.addTrack(track, state.localStream);
+      const transceiver = pc.addTransceiver(track, { direction: "sendonly", streams: [state.localStream] });
+      if (track.kind === "video" && state.hostCodecs) {
+        try {
+          transceiver.setCodecPreferences(state.hostCodecs);
+        } catch {
+          // Keep the browser's own order.
+        }
+      }
     });
 
     pc.onicecandidate = (e) => {
@@ -646,8 +883,11 @@
     const entry = state.hostPeers.get(peerId);
     if (!entry || !sdp) return;
     try {
-      await entry.pc.setRemoteDescription(new RTCSessionDescription(sdp));
+      const share = applyBitrates().get(peerId) || 0;
+      const tuned = rate.withStartBitrate(rate.withStereoOpus(sdp.sdp), Math.min(share * 0.6, 3_000_000));
+      await entry.pc.setRemoteDescription({ type: sdp.type, sdp: tuned });
       entry.remoteDescSet = true;
+      applyBitrates();
       for (const candidate of entry.pendingCandidates) {
         await entry.pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
       }
@@ -678,6 +918,7 @@
     entry.pc.onconnectionstatechange = null;
     entry.pc.close();
     state.hostPeers.delete(peerId);
+    applyBitrates();
   }
 
   async function switchSharedScreen() {
@@ -743,6 +984,7 @@
 
       if (oldStream) {
         oldStream.getTracks().forEach((tr) => {
+          if (state.helperAudio && tr === state.helperAudio.track) return;
           tr.onended = null;
           tr.stop();
         });
@@ -765,6 +1007,9 @@
   function stopHosting(sendEndSignal) {
     clearInterval(state.hostTimerId);
     state.hostTimerId = null;
+    clearInterval(state.hostRateTimerId);
+    state.hostRateTimerId = null;
+    state.hostNetText = "";
 
     if (state.ws) {
       const ws = state.ws;
@@ -789,6 +1034,7 @@
       });
       state.localStream = null;
     }
+    stopHelperAudio();
 
     el.localPreview.srcObject = null;
     state.roomCode = "";
@@ -992,7 +1238,7 @@
       state.viewerPendingCandidates = [];
 
       const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
+      await pc.setLocalDescription({ type: answer.type, sdp: rate.withStereoOpus(answer.sdp) });
       if (state.ws && state.ws.readyState === WebSocket.OPEN) {
         state.ws.send(JSON.stringify({
           type: "answer",
@@ -1147,6 +1393,12 @@
     }
   }
 
+  function updateAudioHint() {
+    const helper = el.audioModeSelect.value === "helper";
+    el.audioModeHint.hidden = helper;
+    el.helperHint.hidden = !helper;
+  }
+
   function bindEvents() {
     el.themeToggle.addEventListener("click", toggleTheme);
     el.langToggle.addEventListener("click", toggleLang);
@@ -1161,6 +1413,7 @@
     });
 
     el.startShareBtn.addEventListener("click", startHosting);
+    el.audioModeSelect.addEventListener("change", updateAudioHint);
     el.hostMuteAudioBtn.addEventListener("click", toggleHostAudio);
     el.switchScreenBtn.addEventListener("click", switchSharedScreen);
     el.pauseVideoBtn.addEventListener("click", togglePauseVideo);
@@ -1262,6 +1515,7 @@
     initTheme();
     initLang();
     bindEvents();
+    updateAudioHint(); // The browser may restore the previous choice on reload.
 
     if (!window.isSecureContext) {
       el.insecureBanner.hidden = false;

@@ -70,7 +70,7 @@ jobs:
           go-version-file: go.mod
           cache: false  # never restore a cache into the job that signs and publishes
 
-      - name: Build binaries (linux amd64 and arm64)
+      - name: Build binaries (server for linux, QuickCast Audio for windows)
         env:
           VERSION: ${{ github.ref_name }}
         run: |
@@ -84,13 +84,17 @@ jobs:
             cp README.md LICENSE "$out/"
             tar -C "$out" -czf "dist/quickcast_linux_${arch}.tar.gz" quickcast README.md LICENSE
           done
-          cd dist && sha256sum quickcast_linux_*.tar.gz > checksums.txt && cat checksums.txt
+          # The site links to this exact file name.
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
+            go build -trimpath -ldflags "$ldflags" -o dist/quickcast-audio.exe ./cmd/quickcast-audio
+          cd dist && sha256sum quickcast_linux_*.tar.gz quickcast-audio.exe > checksums.txt && cat checksums.txt
 
       - name: Attest binary provenance (Sigstore/SLSA)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist/quickcast_linux_*.tar.gz
+            dist/quickcast-audio.exe
             dist/checksums.txt
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
