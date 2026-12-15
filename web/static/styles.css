@@ -639,6 +639,17 @@ body {
   border: 1px solid var(--border-subtle);
 }
 
+.status-ok {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.status-warn {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+}
+
 .status-pill svg {
   width: 14px;
   height: 14px;

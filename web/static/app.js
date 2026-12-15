@@ -15,8 +15,13 @@
       qualitySmooth: "Alta fluidez (1080p · 60 fps)",
       qualityLite: "Economia de banda (720p · 30 fps)",
       includeAudio: "Incluir áudio da aba ou sistema",
-      includeAudioHint: "Disponível conforme suporte do navegador",
+      includeAudioHint: "No seletor do navegador, marque \"Compartilhar áudio\" (aba ou tela inteira)",
       startShare: "Iniciar transmissão",
+      muteAudio: "Silenciar áudio",
+      unmuteAudio: "Ativar áudio",
+      audioActive: "Áudio ativo",
+      audioMuted: "Áudio silenciado",
+      audioNotCaptured: "Sem áudio — marque \"Compartilhar áudio\" ao escolher a tela",
       watchCardTitle: "Assistir transmissão",
       watchCardDesc: "Digite o código de 9 dígitos ou cole o link curto recebido do apresentador.",
       codeLabel: "Código de 9 dígitos",
@@ -81,8 +86,13 @@
       qualitySmooth: "High smoothness (1080p · 60 fps)",
       qualityLite: "Low bandwidth (720p · 30 fps)",
       includeAudio: "Include tab or system audio",
-      includeAudioHint: "Available when supported by your browser",
+      includeAudioHint: "In the browser picker, enable \"Share audio\" (tab or entire screen)",
       startShare: "Start sharing",
+      muteAudio: "Mute audio",
+      unmuteAudio: "Unmute audio",
+      audioActive: "Audio live",
+      audioMuted: "Audio muted",
+      audioNotCaptured: "No audio — enable \"Share audio\" in browser picker",
       watchCardTitle: "Watch broadcast",
       watchCardDesc: "Enter the 9-digit code or paste the short link from the presenter.",
       codeLabel: "9-digit code",
@@ -155,10 +165,13 @@
     shortUrl: "",
     localStream: null,
     videoPaused: false,
+    hostAudioMuted: false,
     hostPeers: new Map(), // peerId -> { pc, pendingCandidates, remoteDescSet }
     hostStartTs: 0,
     hostTimerId: null,
     viewerPC: null,
+    viewerRemoteStream: null,
+    viewerUserMuted: false,
     viewerPendingCandidates: [],
     viewerRemoteDescSet: false,
     viewerStatsTimerId: null,
@@ -189,6 +202,9 @@
 
     hostViewerCount: document.getElementById("hostViewerCount"),
     hostTimer: document.getElementById("hostTimer"),
+    hostAudioBadge: document.getElementById("hostAudioBadge"),
+    hostMuteAudioBtn: document.getElementById("hostMuteAudioBtn"),
+    hostMuteAudioLabel: document.getElementById("hostMuteAudioLabel"),
     switchScreenBtn: document.getElementById("switchScreenBtn"),
     pauseVideoBtn: document.getElementById("pauseVideoBtn"),
     pauseVideoLabel: document.getElementById("pauseVideoLabel"),
@@ -248,6 +264,7 @@
     });
     updateViewerCountText(state.hostPeers.size);
     updatePauseButtonUI();
+    updateHostAudioUI();
     updateMuteButtonUI();
   }
 
@@ -354,6 +371,48 @@
     el.hostPausedBadge.hidden = !state.videoPaused;
   }
 
+  function updateHostAudioUI() {
+    if (!state.localStream) {
+      el.hostAudioBadge.hidden = true;
+      el.hostMuteAudioBtn.hidden = true;
+      return;
+    }
+    const audioTracks = state.localStream.getAudioTracks();
+    el.hostAudioBadge.classList.remove("status-neutral", "status-ok", "status-warn");
+    if (audioTracks.length > 0) {
+      el.hostAudioBadge.hidden = false;
+      el.hostMuteAudioBtn.hidden = false;
+      if (state.hostAudioMuted) {
+        el.hostAudioBadge.classList.add("status-neutral");
+        el.hostAudioBadge.textContent = t("audioMuted");
+        el.hostMuteAudioLabel.textContent = t("unmuteAudio");
+      } else {
+        el.hostAudioBadge.classList.add("status-ok");
+        el.hostAudioBadge.textContent = t("audioActive");
+        el.hostMuteAudioLabel.textContent = t("muteAudio");
+      }
+    } else if (el.audioToggle.checked) {
+      el.hostAudioBadge.hidden = false;
+      el.hostAudioBadge.classList.add("status-warn");
+      el.hostAudioBadge.textContent = t("audioNotCaptured");
+      el.hostMuteAudioBtn.hidden = true;
+    } else {
+      el.hostAudioBadge.hidden = true;
+      el.hostMuteAudioBtn.hidden = true;
+    }
+  }
+
+  function toggleHostAudio() {
+    if (!state.localStream) return;
+    const audioTracks = state.localStream.getAudioTracks();
+    if (audioTracks.length === 0) return;
+    state.hostAudioMuted = !state.hostAudioMuted;
+    audioTracks.forEach((tr) => {
+      tr.enabled = !state.hostAudioMuted;
+    });
+    updateHostAudioUI();
+  }
+
   function updateHostStreamMeta() {
     if (!state.localStream) {
       el.hostStreamMeta.textContent = "—";
@@ -389,14 +448,37 @@
       throw new Error("UNSUPPORTED");
     }
     const preset = QUALITY_PRESETS[el.qualitySelect.value] || QUALITY_PRESETS["1080p30"];
-    const constraints = {
+    const includeAudio = el.audioToggle.checked;
+    const richConstraints = {
       video: {
         ...preset,
         cursor: "always"
       },
-      audio: el.audioToggle.checked
+      audio: includeAudio
+        ? {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+            channelCount: 2,
+            sampleRate: 48000
+          }
+        : false,
+      systemAudio: includeAudio ? "include" : "exclude",
+      surfaceSwitching: "include",
+      selfBrowserSurface: "exclude"
     };
-    return navigator.mediaDevices.getDisplayMedia(constraints);
+    try {
+      return await navigator.mediaDevices.getDisplayMedia(richConstraints);
+    } catch (err) {
+      // Fallback for browsers that reject extended displayMedia audio/systemAudio options.
+      if (err && (err.name === "TypeError" || err.name === "OverconstrainedError")) {
+        return navigator.mediaDevices.getDisplayMedia({
+          video: { ...preset },
+          audio: includeAudio
+        });
+      }
+      throw err;
+    }
   }
 
   async function startHosting() {
@@ -417,6 +499,7 @@
       state.hostToken = room.hostToken;
       state.shortUrl = room.shortUrl || `${window.location.origin}/${room.code}`;
       state.videoPaused = false;
+      state.hostAudioMuted = false;
 
       bindLocalStreamEvents(stream);
 
@@ -426,6 +509,7 @@
       el.hostShortLink.value = state.shortUrl;
       updateViewerCountText(0);
       updatePauseButtonUI();
+      updateHostAudioUI();
       updateHostStreamMeta();
       startHostTimer();
       setView("host");
@@ -598,22 +682,54 @@
       if (newVideo && state.videoPaused) {
         newVideo.enabled = false;
       }
+      if (newAudio && state.hostAudioMuted) {
+        newAudio.enabled = false;
+      }
 
-      for (const [, entry] of state.hostPeers) {
+      for (const [peerId, entry] of state.hostPeers) {
         const senders = entry.pc.getSenders();
+        let needsRenegotiation = false;
+
         const videoSender = senders.find((s) => s.track && s.track.kind === "video");
         if (videoSender && newVideo) {
           await videoSender.replaceTrack(newVideo);
+        } else if (!videoSender && newVideo) {
+          entry.pc.addTrack(newVideo, newStream);
+          needsRenegotiation = true;
         }
-        const audioSender = senders.find((s) => s.track && s.track.kind === "audio");
+
+        const audioSender = senders.find((s) => s.track && s.track.kind === "audio") ||
+          entry.pc.getTransceivers().map((tr) => tr.sender).find((s) => {
+            const tr = entry.pc.getTransceivers().find((x) => x.sender === s);
+            return tr && tr.receiver && tr.receiver.track && tr.receiver.track.kind === "audio";
+          });
+
         if (audioSender) {
           await audioSender.replaceTrack(newAudio);
+        } else if (newAudio) {
+          entry.pc.addTrack(newAudio, newStream);
+          needsRenegotiation = true;
+        }
+
+        if (needsRenegotiation && state.ws && state.ws.readyState === WebSocket.OPEN) {
+          try {
+            const offer = await entry.pc.createOffer();
+            await entry.pc.setLocalDescription(offer);
+            state.ws.send(JSON.stringify({
+              type: "offer",
+              target: peerId,
+              sdp: entry.pc.localDescription
+            }));
+          } catch {
+            // Keep existing session if renegotiation fails.
+          }
         }
       }
 
       state.localStream = newStream;
       bindLocalStreamEvents(newStream);
       el.localPreview.srcObject = newStream;
+      updateHostAudioUI();
       updateHostStreamMeta();
 
       if (oldStream) {
@@ -670,6 +786,8 @@
     state.hostToken = "";
     state.shortUrl = "";
     state.videoPaused = false;
+    state.hostAudioMuted = false;
+    updateHostAudioUI();
     setView("home");
   }
 
@@ -795,46 +913,66 @@
 
   async function handleViewerOffer(sdp) {
     if (!sdp) return;
-    closeViewerPC();
 
-    const pc = new RTCPeerConnection({ iceServers: state.config.iceServers });
-    state.viewerPC = pc;
-    state.viewerPendingCandidates = [];
-    state.viewerRemoteDescSet = false;
+    let pc = state.viewerPC;
+    if (!pc || pc.signalingState === "closed" || pc.connectionState === "failed") {
+      closeViewerPC();
+      pc = new RTCPeerConnection({ iceServers: state.config.iceServers });
+      state.viewerPC = pc;
+      state.viewerRemoteStream = new MediaStream();
+      state.viewerUserMuted = false;
+      state.viewerPendingCandidates = [];
+      state.viewerRemoteDescSet = false;
 
-    pc.onicecandidate = (e) => {
-      if (e.candidate && state.ws && state.ws.readyState === WebSocket.OPEN) {
-        state.ws.send(JSON.stringify({
-          type: "ice",
-          candidate: e.candidate
-        }));
-      }
-    };
-
-    pc.ontrack = (event) => {
-      const [stream] = event.streams;
-      if (!stream) return;
-      if (el.remoteVideo.srcObject !== stream) {
-        el.remoteVideo.srcObject = stream;
-        attemptRemotePlayback(stream);
-      }
-      if (stream.getAudioTracks().length > 0) {
-        el.viewerMuteBtn.hidden = false;
-        updateMuteButtonUI();
-      }
-    };
-
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "connected") {
-        setViewerStatus("live");
-        hideViewerOverlay();
-        startViewerStats();
-      } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
-        if (!state.viewerEnded && state.mode === "viewer") {
-          setViewerStatus("connecting");
+      pc.onicecandidate = (e) => {
+        if (e.candidate && state.ws && state.ws.readyState === WebSocket.OPEN) {
+          state.ws.send(JSON.stringify({
+            type: "ice",
+            candidate: e.candidate
+          }));
         }
-      }
-    };
+      };
+
+      pc.ontrack = (event) => {
+        const remoteStream = state.viewerRemoteStream || new MediaStream();
+        state.viewerRemoteStream = remoteStream;
+
+        const track = event.track;
+        if (track && !remoteStream.getTracks().some((tr) => tr.id === track.id)) {
+          remoteStream.addTrack(track);
+        }
+        if (event.streams && event.streams[0]) {
+          event.streams[0].getTracks().forEach((tr) => {
+            if (!remoteStream.getTracks().some((existing) => existing.id === tr.id)) {
+              remoteStream.addTrack(tr);
+            }
+          });
+        }
+
+        if (el.remoteVideo.srcObject !== remoteStream) {
+          el.remoteVideo.srcObject = remoteStream;
+        }
+        el.remoteVideo.volume = 1.0;
+
+        const hasAudio = remoteStream.getAudioTracks().length > 0;
+        if (hasAudio) {
+          el.viewerMuteBtn.hidden = false;
+        }
+        attemptRemotePlayback(remoteStream);
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "connected") {
+          setViewerStatus("live");
+          hideViewerOverlay();
+          startViewerStats();
+        } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+          if (!state.viewerEnded && state.mode === "viewer") {
+            setViewerStatus("connecting");
+          }
+        }
+      };
+    }
 
     try {
       await pc.setRemoteDescription(new RTCSessionDescription(sdp));
@@ -871,13 +1009,22 @@
   }
 
   async function attemptRemotePlayback(stream) {
-    const hasAudio = stream.getAudioTracks().length > 0;
+    const hasAudio = stream && stream.getAudioTracks().length > 0;
+    if (state.viewerUserMuted) {
+      el.remoteVideo.muted = true;
+      await el.remoteVideo.play().catch(() => {});
+      el.unmutePrompt.hidden = true;
+      updateMuteButtonUI();
+      return;
+    }
+
     el.remoteVideo.muted = false;
+    el.remoteVideo.volume = 1.0;
     try {
       await el.remoteVideo.play();
       el.unmutePrompt.hidden = true;
     } catch {
-      // Browser autoplay policy blocked unmuted playback; fall back to muted.
+      // Browser autoplay policy blocked unmuted playback; play muted and prompt to unmute.
       el.remoteVideo.muted = true;
       await el.remoteVideo.play().catch(() => {});
       if (hasAudio) {
@@ -942,6 +1089,8 @@
       state.viewerPC.close();
       state.viewerPC = null;
     }
+    state.viewerRemoteStream = null;
+    state.viewerUserMuted = false;
     state.viewerPendingCandidates = [];
     state.viewerRemoteDescSet = false;
   }
@@ -1003,6 +1152,7 @@
     });
 
     el.startShareBtn.addEventListener("click", startHosting);
+    el.hostMuteAudioBtn.addEventListener("click", toggleHostAudio);
     el.switchScreenBtn.addEventListener("click", switchSharedScreen);
     el.pauseVideoBtn.addEventListener("click", togglePauseVideo);
     el.stopShareBtn.addEventListener("click", () => stopHosting(true));
@@ -1028,12 +1178,19 @@
 
     el.viewerMuteBtn.addEventListener("click", () => {
       el.remoteVideo.muted = !el.remoteVideo.muted;
+      state.viewerUserMuted = el.remoteVideo.muted;
+      if (!el.remoteVideo.muted) {
+        el.remoteVideo.volume = 1.0;
+        el.remoteVideo.play().catch(() => {});
+      }
       el.unmutePrompt.hidden = true;
       updateMuteButtonUI();
     });
 
     el.unmutePrompt.addEventListener("click", () => {
+      state.viewerUserMuted = false;
       el.remoteVideo.muted = false;
+      el.remoteVideo.volume = 1.0;
       el.remoteVideo.play().catch(() => {});
       el.unmutePrompt.hidden = true;
       updateMuteButtonUI();

@@ -210,9 +210,17 @@
                   <span id="hostViewerCount">0 assistindo</span>
                 </span>
                 <span class="status-pill status-neutral mono" id="hostTimer">00:00</span>
+                <span class="status-pill status-neutral" id="hostAudioBadge" hidden></span>
               </div>
 
               <div class="host-controls">
+                <button type="button" class="btn btn-subtle" id="hostMuteAudioBtn" hidden>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 8h3l4-3.5v11l-4-3.5h-3V8z"></path>
+                    <path d="M13.5 7.2a4 4 0 0 1 0 5.6"></path>
+                  </svg>
+                  <span id="hostMuteAudioLabel" data-i18n="muteAudio">Silenciar áudio</span>
+                </button>
                 <button type="button" class="btn btn-subtle" id="switchScreenBtn">
                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M15.5 6.5H6a2.5 2.5 0 0 0-2.5 2.5v1"></path>

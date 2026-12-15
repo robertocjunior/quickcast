@@ -114,7 +114,7 @@ func (s *Server) withSecurityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Permissions-Policy", "display-capture=(self), camera=(), microphone=(), geolocation=()")
+		h.Set("Permissions-Policy", "display-capture=(self), autoplay=(self), camera=(), geolocation=()")
 		next.ServeHTTP(w, r)
 	})
 }
