@@ -85,7 +85,7 @@ func (s *Server) registerRoutes() {
 
 	fileServer := http.StripPrefix("/static/", http.FileServer(http.FS(s.staticFS)))
 	s.mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Cache-Control", "no-cache")
 		fileServer.ServeHTTP(w, r)
 	}))
 
