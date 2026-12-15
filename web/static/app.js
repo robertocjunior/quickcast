@@ -14,14 +14,17 @@
       qualityBalanced: "Full HD (1080p · 30 fps) — Recomendado",
       qualitySmooth: "Alta fluidez (1080p · 60 fps)",
       qualityLite: "Economia de banda (720p · 30 fps)",
-      includeAudio: "Incluir áudio da aba ou sistema",
-      includeAudioHint: "No seletor do navegador, marque \"Compartilhar áudio\" (aba ou tela inteira)",
+      audioModeLabel: "Áudio da transmissão",
+      audioModeIsolated: "Somente janela ou aba (ignora Discord/calls)",
+      audioModeSystem: "Áudio completo do sistema (tela inteira)",
+      audioModeOff: "Sem áudio",
+      audioModeHint: "Ao compartilhar uma Janela ou Aba, apenas o som dela é enviado (o Discord fica de fora).",
       startShare: "Iniciar transmissão",
       muteAudio: "Silenciar áudio",
       unmuteAudio: "Ativar áudio",
       audioActive: "Áudio ativo",
       audioMuted: "Áudio silenciado",
-      audioNotCaptured: "Sem áudio — marque \"Compartilhar áudio\" ao escolher a tela",
+      audioNotCaptured: "Sem áudio — escolha uma Janela/Aba com som ou ative \"Áudio completo do sistema\"",
       watchCardTitle: "Assistir transmissão",
       watchCardDesc: "Digite o código de 9 dígitos ou cole o link curto recebido do apresentador.",
       codeLabel: "Código de 9 dígitos",
@@ -85,14 +88,17 @@
       qualityBalanced: "Full HD (1080p · 30 fps) — Recommended",
       qualitySmooth: "High smoothness (1080p · 60 fps)",
       qualityLite: "Low bandwidth (720p · 30 fps)",
-      includeAudio: "Include tab or system audio",
-      includeAudioHint: "In the browser picker, enable \"Share audio\" (tab or entire screen)",
+      audioModeLabel: "Stream audio",
+      audioModeIsolated: "Window or tab only (excludes Discord/calls)",
+      audioModeSystem: "Full system audio (entire screen)",
+      audioModeOff: "No audio",
+      audioModeHint: "When sharing a Window or Tab, only its audio is sent (Discord stays excluded).",
       startShare: "Start sharing",
       muteAudio: "Mute audio",
       unmuteAudio: "Unmute audio",
       audioActive: "Audio live",
       audioMuted: "Audio muted",
-      audioNotCaptured: "No audio — enable \"Share audio\" in browser picker",
+      audioNotCaptured: "No audio — pick a Window/Tab with audio or enable \"Full system audio\"",
       watchCardTitle: "Watch broadcast",
       watchCardDesc: "Enter the 9-digit code or paste the short link from the presenter.",
       codeLabel: "9-digit code",
@@ -193,7 +199,7 @@
     viewViewer: document.getElementById("viewViewer"),
 
     qualitySelect: document.getElementById("qualitySelect"),
-    audioToggle: document.getElementById("audioToggle"),
+    audioModeSelect: document.getElementById("audioModeSelect"),
     startShareBtn: document.getElementById("startShareBtn"),
 
     joinForm: document.getElementById("joinForm"),
@@ -391,7 +397,7 @@
         el.hostAudioBadge.textContent = t("audioActive");
         el.hostMuteAudioLabel.textContent = t("muteAudio");
       }
-    } else if (el.audioToggle.checked) {
+    } else if (el.audioModeSelect.value !== "off") {
       el.hostAudioBadge.hidden = false;
       el.hostAudioBadge.classList.add("status-warn");
       el.hostAudioBadge.textContent = t("audioNotCaptured");
@@ -448,7 +454,9 @@
       throw new Error("UNSUPPORTED");
     }
     const preset = QUALITY_PRESETS[el.qualitySelect.value] || QUALITY_PRESETS["1080p30"];
-    const includeAudio = el.audioToggle.checked;
+    const audioMode = el.audioModeSelect.value || "isolated";
+    const includeAudio = audioMode !== "off";
+    const includeSystemAudio = audioMode === "system";
     const richConstraints = {
       video: {
         ...preset,
@@ -463,14 +471,15 @@
             sampleRate: 48000
           }
         : false,
-      systemAudio: includeAudio ? "include" : "exclude",
+      windowAudio: includeAudio ? "window" : "exclude",
+      systemAudio: includeSystemAudio ? "include" : "exclude",
       surfaceSwitching: "include",
       selfBrowserSurface: "exclude"
     };
     try {
       return await navigator.mediaDevices.getDisplayMedia(richConstraints);
     } catch (err) {
-      // Fallback for browsers that reject extended displayMedia audio/systemAudio options.
+      // Fallback for browsers that reject extended displayMedia audio/windowAudio/systemAudio options.
       if (err && (err.name === "TypeError" || err.name === "OverconstrainedError")) {
         return navigator.mediaDevices.getDisplayMedia({
           video: { ...preset },

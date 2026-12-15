@@ -101,16 +101,15 @@
                 </select>
               </div>
 
-              <label class="fluent-switch-row" for="audioToggle">
-                <span class="switch-text">
-                  <span class="switch-title" data-i18n="includeAudio">Incluir áudio da aba ou sistema</span>
-                  <span class="switch-hint" data-i18n="includeAudioHint">Disponível conforme suporte do navegador</span>
-                </span>
-                <span class="fluent-switch">
-                  <input type="checkbox" id="audioToggle" checked>
-                  <span class="switch-track"></span>
-                </span>
-              </label>
+              <div class="field-group">
+                <label class="field-label" for="audioModeSelect" data-i18n="audioModeLabel">Áudio da transmissão</label>
+                <select id="audioModeSelect" class="fluent-select">
+                  <option value="isolated" data-i18n="audioModeIsolated">Somente janela ou aba (ignora Discord/calls)</option>
+                  <option value="system" data-i18n="audioModeSystem">Áudio completo do sistema (tela inteira)</option>
+                  <option value="off" data-i18n="audioModeOff">Sem áudio</option>
+                </select>
+                <span class="field-hint" data-i18n="audioModeHint">Ao compartilhar uma Janela ou Aba, apenas o som dela é enviado (o Discord fica de fora).</span>
+              </div>
 
               <button type="button" class="btn btn-primary btn-lg" id="startShareBtn">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
