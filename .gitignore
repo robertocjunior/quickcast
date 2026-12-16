@@ -1,5 +1,7 @@
 # Local binaries and build artifacts
 /quickcast
+/agent/quickcast-agent.exe
+/agent/*.syso
 /dist/
 *.test
 *.out

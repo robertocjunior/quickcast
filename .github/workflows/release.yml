@@ -1,8 +1,9 @@
 name: Release
 
-# Publishes a release and multi-arch Docker image when a vX.Y.Z tag is pushed:
-#   git tag v0.1.0 && git push origin v0.1.0
-# Tags with a suffix (v0.1.0-rc.1) are published as pre-releases.
+# Publishes a release, multi-arch Docker image, QuickCast Audio, and the
+# installable Windows Desktop Agent when a vX.Y.Z tag is pushed:
+#   git tag v0.3.0 && git push origin v0.3.0
+# Tags with a suffix (v0.3.0-rc.1) are published as pre-releases.
 on:
   push:
     tags: ["v*"]
@@ -37,8 +38,76 @@ jobs:
       - name: Vulnerability check (govulncheck)
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
-  release:
+  build-agent:
     needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: agent/go.mod
+          cache: false  # never restore a cache into a release build job
+
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-x264
+            mingw-w64-ucrt-x86_64-opus
+
+      - name: Test agent and govulncheck
+        working-directory: agent
+        run: |
+          CGO_ENABLED=1 go test -count=1 ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+      - name: Build quickcast-agent.exe (static x264 + opus)
+        working-directory: agent
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          windres rsrc_windows.rc -O coff -o rsrc_windows_amd64.syso
+          CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
+            go build -trimpath \
+            -ldflags="-H=windowsgui -s -w -X main.version=${VERSION}" \
+            -o quickcast-agent.exe .
+          if objdump -p quickcast-agent.exe | grep -Ei "libx264|libopus|libwinpthread|libgcc"; then
+            echo "ERROR: non-system DLL linked dynamically!" >&2
+            exit 1
+          fi
+
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $ver = $env:TAG.TrimStart("v")
+          & $iscc "/DAppVersion=$ver" "/DOutputDir=..\..\dist" "/DSourceExe=..\quickcast-agent.exe" "agent\installer\quickcast.iss"
+
+      - name: Upload Windows Installer for release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer
+          path: dist/QuickCast-Setup-*.exe
+          if-no-files-found: error
+
+  release:
+    needs: [test, build-agent]
     runs-on: ubuntu-latest
     permissions:
       contents: write      # create the release and upload the assets
@@ -70,6 +139,12 @@ jobs:
           go-version-file: go.mod
           cache: false  # never restore a cache into the job that signs and publishes
 
+      - name: Download Windows Installer artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer
+          path: dist
+
       - name: Build binaries (server for linux, QuickCast Audio for windows)
         env:
           VERSION: ${{ github.ref_name }}
@@ -87,7 +162,7 @@ jobs:
           # The site links to this exact file name.
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
             go build -trimpath -ldflags "$ldflags" -o dist/quickcast-audio.exe ./cmd/quickcast-audio
-          cd dist && sha256sum quickcast_linux_*.tar.gz quickcast-audio.exe > checksums.txt && cat checksums.txt
+          cd dist && sha256sum quickcast_linux_*.tar.gz quickcast-audio.exe QuickCast-Setup-*.exe > checksums.txt && cat checksums.txt
 
       - name: Attest binary provenance (Sigstore/SLSA)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -95,6 +170,7 @@ jobs:
           subject-path: |
             dist/quickcast_linux_*.tar.gz
             dist/quickcast-audio.exe
+            dist/QuickCast-Setup-*.exe
             dist/checksums.txt
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -149,7 +225,12 @@ jobs:
           IMAGE: ${{ env.IMAGE_NAME }}
           DIGEST: ${{ steps.docker_build.outputs.digest }}
         run: |
+          ver="${TAG#v}"
           {
+            echo "## Windows Desktop Agent (instalável · bandeja · sem áudio do Discord)"
+            echo
+            echo "Baixe e execute \`QuickCast-Setup-${ver}.exe\` (instalação por usuário sem admin, inicializa com o Windows em segundo plano e sem avisos de atualização)."
+            echo
             echo "## Docker Image"
             echo
             echo '```sh'
@@ -158,11 +239,11 @@ jobs:
             echo
             echo "## Verification"
             echo
-            echo "SHA-256 checksums are in \`checksums.txt\`, and both release archives and the container image have signed provenance attestations (Sigstore / SLSA):"
+            echo "SHA-256 checksums are in \`checksums.txt\`, and release binaries, installer, and container image have signed provenance attestations (Sigstore / SLSA):"
             echo
             echo '```sh'
+            echo "gh attestation verify QuickCast-Setup-${ver}.exe -R ${REPO}"
             echo "gh attestation verify oci://${IMAGE}@${DIGEST} -R ${REPO}"
-            echo "gh attestation verify quickcast_linux_amd64.tar.gz -R ${REPO}"
             echo '```'
           } > notes.md
           flags=()

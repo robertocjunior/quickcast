@@ -87,6 +87,18 @@ Teste da captura real, no Windows (PowerShell): `$env:QUICKCAST_LIVE=1; go test 
 
 ---
 
+## Agente Windows (bandeja do sistema · Tela Inteira sem áudio do Discord)
+
+Para transmitir a **Tela Inteira com o áudio do PC ignorando automaticamente o aplicativo Discord Desktop instalado**, baixe o instalador `QuickCast-Setup-*.exe` na aba **[Releases](https://github.com/robertocjunior/quickcast/releases)**:
+
+- **Instalável sem permissão de administrador** (`%LocalAppData%\QuickCast`).
+- **Roda silenciosamente em segundo plano na bandeja do sistema** e inicializa junto com o Windows (`HKCU\...\Run`).
+- **Zero avisos ou popups de atualização** — nunca interrompe nem fica pedindo update.
+- **Exclusão nativa do Discord (Windows 10/11 WASAPI Process Loopback)**: exclui toda a árvore de processos de `Discord.exe` (`DiscordPTB.exe`, `DiscordCanary.exe`) automaticamente, mesmo se você abrir ou reiniciar o Discord no meio da transmissão.
+- **1 clique para transmitir**: clique duplo no ícone da bandeja (ou botão direito → *Iniciar transmissão*) já gera o código de 9 dígitos e copia o link curto (`https://seu-dns.com/123456789`) para a área de transferência. Quem assiste continua abrindo normalmente no navegador, sem instalar nada.
+
+---
+
 ## CI/CD e Segurança
 
 Seguindo os padrões de CI/CD de [`navi`](https://github.com/robertocjunior/navi):

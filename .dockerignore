@@ -1,6 +1,7 @@
 .git
 .github
 .env
+agent
 dist
 quickcast
 *.test

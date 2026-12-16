@@ -1,0 +1,92 @@
+name: Agent (Windows)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "agent/**"
+      - ".github/workflows/agent.yml"
+  pull_request:
+    paths:
+      - "agent/**"
+      - ".github/workflows/agent.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: agent/go.mod
+
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-x264
+            mingw-w64-ucrt-x86_64-opus
+
+      - name: Check formatting (gofmt)
+        working-directory: agent
+        run: |
+          out="$(gofmt -l .)"
+          if [ -n "$out" ]; then echo "files not formatted with gofmt:"; echo "$out"; exit 1; fi
+
+      - name: Vet and Test
+        working-directory: agent
+        run: |
+          CGO_ENABLED=1 go vet ./...
+          CGO_ENABLED=1 go test -count=1 ./...
+
+      - name: Vulnerability check (govulncheck)
+        working-directory: agent
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+      - name: Build quickcast-agent.exe (static x264 + opus)
+        working-directory: agent
+        env:
+          VERSION: ci-${{ github.sha }}
+        run: |
+          windres rsrc_windows.rc -O coff -o rsrc_windows_amd64.syso
+          CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
+            go build -trimpath \
+            -ldflags="-H=windowsgui -s -w -X main.version=${VERSION}" \
+            -o quickcast-agent.exe .
+          echo "Linked DLLs:"
+          objdump -p quickcast-agent.exe | grep "DLL Name:"
+          if objdump -p quickcast-agent.exe | grep -Ei "libx264|libopus|libwinpthread|libgcc"; then
+            echo "ERROR: non-system DLL linked dynamically!" >&2
+            exit 1
+          fi
+
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $shortSha = "${{ github.sha }}".Substring(0, 7)
+          & $iscc "/DAppVersion=0.2.0-ci.$shortSha" "/DOutputDir=..\..\dist" "/DSourceExe=..\quickcast-agent.exe" "agent\installer\quickcast.iss"
+          Get-ChildItem dist
+
+      - name: Upload Windows Installer artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: QuickCast-Windows-Installer
+          path: dist/QuickCast-Setup-*.exe
+          if-no-files-found: error
