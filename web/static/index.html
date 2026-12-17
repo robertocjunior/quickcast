@@ -2,25 +2,23 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>QuickCast — Compartilhamento de tela</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body>
+<body data-view="home">
   <div class="app-shell">
-    <!-- Top Fluent Command Bar -->
     <header class="topbar">
       <div class="topbar-inner">
         <a href="/" class="brand" id="brandLink" aria-label="QuickCast">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2.5" y="4" width="19" height="13" rx="2"></rect>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2.5" y="4" width="19" height="13" rx="2.5"></rect>
               <path d="M8.5 20h7"></path>
               <path d="M12 17v3"></path>
-              <path d="M9.5 10.5h5"></path>
-              <path d="M12.7 8.7l1.8 1.8-1.8 1.8"></path>
+              <path d="M10 8.2l4.2 2.3L10 12.8z" fill="currentColor"></path>
             </svg>
           </span>
           <span class="brand-text">QuickCast</span>
@@ -29,15 +27,19 @@
         <div class="topbar-status" id="topbarLivePill" hidden>
           <span class="live-dot" aria-hidden="true"></span>
           <span data-i18n="live">AO VIVO</span>
-          <span class="topbar-sep">·</span>
+          <span class="topbar-sep" aria-hidden="true"></span>
           <span class="mono" id="topbarCode">000 000 000</span>
         </div>
 
         <div class="topbar-actions">
           <button type="button" class="icon-btn" id="langToggle" title="Alternar idioma">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="7.5"></circle>
+              <path d="M2.5 10h15M10 2.5c2 2.2 3 4.7 3 7.5s-1 5.3-3 7.5c-2-2.2-3-4.7-3-7.5s1-5.3 3-7.5z"></path>
+            </svg>
             <span id="langLabel">PT-BR</span>
           </button>
-          <button type="button" class="icon-btn" id="themeToggle" title="Alternar tema" aria-label="Alternar tema">
+          <button type="button" class="icon-btn icon-only" id="themeToggle" title="Alternar tema" aria-label="Alternar tema">
             <svg class="icon-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
               <circle cx="10" cy="10" r="3.5"></circle>
               <path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M15.3 4.7L14 6M6 14l-1.3 1.3"></path>
@@ -50,7 +52,6 @@
       </div>
     </header>
 
-    <!-- Secure Context Warning Banner -->
     <div class="info-banner" id="insecureBanner" hidden role="alert">
       <div class="info-banner-inner">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -66,7 +67,14 @@
       <!-- HOME VIEW -->
       <section class="view view-home" id="viewHome">
         <div class="hero">
-          <h1 class="hero-title" data-i18n="heroTitle">Compartilhe sua tela em segundos</h1>
+          <span class="hero-eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="heroEyebrow">P2P · WebRTC · sem cadastro</span>
+          </span>
+          <h1 class="hero-title">
+            <span data-i18n="heroTitle">Compartilhe sua tela</span>
+            <span class="hero-title-accent" data-i18n="heroTitleAccent">em segundos</span>
+          </h1>
           <p class="hero-subtitle" data-i18n="heroSubtitle">
             Transmissão direta ponto a ponto via WebRTC com link curto exclusivo de 9 dígitos. Sem instalações ou contas.
           </p>
@@ -74,7 +82,7 @@
 
         <div class="card-grid">
           <!-- Share Screen Card -->
-          <article class="fluent-card card-primary">
+          <article class="card card-share">
             <div class="card-header">
               <div class="card-icon card-icon-accent" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -92,52 +100,7 @@
             </div>
 
             <div class="form-stack">
-              <div class="field-group">
-                <label class="field-label" for="qualitySelect" data-i18n="qualityLabel">Qualidade da transmissão</label>
-                <select id="qualitySelect" class="fluent-select">
-                  <option value="1080p30" data-i18n="qualityBalanced">Full HD (1080p · 30 fps) — Recomendado</option>
-                  <option value="1080p60" data-i18n="qualitySmooth">Alta fluidez (1080p · 60 fps)</option>
-                  <option value="720p30" data-i18n="qualityLite">Economia de banda (720p · 30 fps)</option>
-                </select>
-              </div>
-
-              <div class="field-group">
-                <label class="field-label" for="contentSelect" data-i18n="contentLabel">Tipo de conteúdo</label>
-                <select id="contentSelect" class="fluent-select">
-                  <option value="motion" data-i18n="contentMotion">Jogo ou vídeo (prioriza fluidez)</option>
-                  <option value="detail" data-i18n="contentDetail">Texto ou código (prioriza nitidez)</option>
-                </select>
-              </div>
-
-              <div class="field-group">
-                <label class="field-label" for="uploadSelect" data-i18n="uploadLabel">Limite de upload</label>
-                <select id="uploadSelect" class="fluent-select" aria-describedby="uploadHint">
-                  <option value="0" data-i18n="uploadAuto">Automático — Recomendado</option>
-                  <option value="5">5 Mbps</option>
-                  <option value="10">10 Mbps</option>
-                  <option value="20">20 Mbps</option>
-                  <option value="50">50 Mbps</option>
-                  <option value="100">100 Mbps</option>
-                </select>
-                <span class="field-hint" id="uploadHint" data-i18n="uploadHint">Total dividido entre todos que assistem. Se sua internet engasgar, escolha cerca de 70% do seu upload.</span>
-              </div>
-
-              <div class="field-group">
-                <label class="field-label" for="audioModeSelect" data-i18n="audioModeLabel">Áudio da transmissão</label>
-                <select id="audioModeSelect" class="fluent-select">
-                  <option value="isolated" data-i18n="audioModeIsolated">Somente janela ou aba (ignora Discord/calls)</option>
-                  <option value="helper" data-i18n="audioModeHelper">Todo o PC, menos o Discord (requer QuickCast Audio)</option>
-                  <option value="system" data-i18n="audioModeSystem">Áudio completo do sistema (tela inteira)</option>
-                  <option value="off" data-i18n="audioModeOff">Sem áudio</option>
-                </select>
-                <span class="field-hint" id="audioModeHint" data-i18n="audioModeHint">Ao compartilhar uma Janela ou Aba, apenas o som dela é enviado (o Discord fica de fora).</span>
-                <span class="field-hint" id="helperHint" hidden>
-                  <span data-i18n="helperHint">Abra o QuickCast Audio no Windows 11 antes de transmitir. Ele captura todos os sons, menos o Discord.</span>
-                  <a href="https://github.com/robertocjunior/quickcast/releases/latest/download/quickcast-audio.exe" rel="noopener" data-i18n="helperDownload">Baixar QuickCast Audio</a>
-                </span>
-              </div>
-
-              <button type="button" class="btn btn-primary btn-lg" id="startShareBtn">
+              <button type="button" class="btn btn-primary btn-xl" id="startShareBtn">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="2.5" y="3.5" width="15" height="10.5" rx="1.7"></rect>
                   <path d="M7 16.5h6"></path>
@@ -145,11 +108,77 @@
                 </svg>
                 <span data-i18n="startShare">Iniciar transmissão</span>
               </button>
+
+              <details class="advanced" id="advancedOptions">
+                <summary class="advanced-summary">
+                  <svg class="advanced-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 6h8M15.5 6h1M3.5 14h1M8.5 14h8"></path>
+                    <circle cx="13.5" cy="6" r="2"></circle>
+                    <circle cx="6.5" cy="14" r="2"></circle>
+                  </svg>
+                  <span class="advanced-text">
+                    <span class="advanced-title" data-i18n="advancedOptions">Opções da transmissão</span>
+                    <span class="advanced-current" id="shareSummary"></span>
+                  </span>
+                  <svg class="advanced-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 8l4 4 4-4"></path>
+                  </svg>
+                </summary>
+
+                <div class="advanced-body">
+                  <div class="field-row">
+                    <div class="field-group">
+                      <label class="field-label" for="qualitySelect" data-i18n="qualityLabel">Qualidade da transmissão</label>
+                      <select id="qualitySelect" class="input select">
+                        <option value="1080p30" data-i18n="qualityBalanced">Full HD (1080p · 30 fps) — Recomendado</option>
+                        <option value="1080p60" data-i18n="qualitySmooth">Alta fluidez (1080p · 60 fps)</option>
+                        <option value="720p30" data-i18n="qualityLite">Economia de banda (720p · 30 fps)</option>
+                      </select>
+                    </div>
+
+                    <div class="field-group">
+                      <label class="field-label" for="contentSelect" data-i18n="contentLabel">Tipo de conteúdo</label>
+                      <select id="contentSelect" class="input select">
+                        <option value="motion" data-i18n="contentMotion">Jogo ou vídeo (prioriza fluidez)</option>
+                        <option value="detail" data-i18n="contentDetail">Texto ou código (prioriza nitidez)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field-group">
+                    <label class="field-label" for="audioModeSelect" data-i18n="audioModeLabel">Áudio da transmissão</label>
+                    <select id="audioModeSelect" class="input select">
+                      <option value="isolated" data-i18n="audioModeIsolated">Somente janela ou aba (ignora Discord/calls)</option>
+                      <option value="helper" data-i18n="audioModeHelper">Todo o PC, menos o Discord (requer QuickCast Audio)</option>
+                      <option value="system" data-i18n="audioModeSystem">Áudio completo do sistema (tela inteira)</option>
+                      <option value="off" data-i18n="audioModeOff">Sem áudio</option>
+                    </select>
+                    <span class="field-hint" id="audioModeHint" data-i18n="audioModeHint">Ao compartilhar uma Janela ou Aba, apenas o som dela é enviado (o Discord fica de fora).</span>
+                    <span class="field-hint field-hint-callout" id="helperHint" hidden>
+                      <span data-i18n="helperHint">Abra o QuickCast Audio no Windows 11 antes de transmitir. Ele captura todos os sons, menos o Discord.</span>
+                      <a href="https://github.com/robertocjunior/quickcast/releases/latest/download/quickcast-audio.exe" rel="noopener" data-i18n="helperDownload">Baixar QuickCast Audio</a>
+                    </span>
+                  </div>
+
+                  <div class="field-group">
+                    <label class="field-label" for="uploadSelect" data-i18n="uploadLabel">Limite de upload</label>
+                    <select id="uploadSelect" class="input select" aria-describedby="uploadHint">
+                      <option value="0" data-i18n="uploadAuto">Automático — Recomendado</option>
+                      <option value="5">5 Mbps</option>
+                      <option value="10">10 Mbps</option>
+                      <option value="20">20 Mbps</option>
+                      <option value="50">50 Mbps</option>
+                      <option value="100">100 Mbps</option>
+                    </select>
+                    <span class="field-hint" id="uploadHint" data-i18n="uploadHint">Total dividido entre todos que assistem. Se sua internet engasgar, escolha cerca de 70% do seu upload.</span>
+                  </div>
+                </div>
+              </details>
             </div>
           </article>
 
           <!-- Watch Screen Card -->
-          <article class="fluent-card">
+          <article class="card card-watch">
             <div class="card-header">
               <div class="card-icon card-icon-neutral" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -169,7 +198,7 @@
                 <input
                   type="text"
                   id="codeInput"
-                  class="fluent-input code-input mono"
+                  class="input code-input mono"
                   inputmode="numeric"
                   autocomplete="off"
                   spellcheck="false"
@@ -181,7 +210,7 @@
                 <span class="field-error" id="codeError" hidden></span>
               </div>
 
-              <button type="submit" class="btn btn-secondary btn-lg" id="joinBtn">
+              <button type="submit" class="btn btn-secondary btn-xl" id="joinBtn">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M7.5 5.5l6 4.5-6 4.5v-9z"></path>
                 </svg>
@@ -191,36 +220,35 @@
           </article>
         </div>
 
-        <div class="trust-strip">
-          <div class="trust-item">
+        <ul class="feature-strip">
+          <li class="feature-item">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M10 2.5l6.5 2.6v4.6c0 4-2.7 6.9-6.5 7.8-3.8-.9-6.5-3.8-6.5-7.8V5.1L10 2.5z"></path>
               <path d="M7.3 10.2l1.8 1.8 3.6-3.7"></path>
             </svg>
             <span data-i18n="trustEncrypted">Criptografia ponta a ponta WebRTC (DTLS-SRTP)</span>
-          </div>
-          <div class="trust-item">
+          </li>
+          <li class="feature-item">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M8.5 11.5l3-3"></path>
               <path d="M11 6.5l1.3-1.3a2.8 2.8 0 0 1 4 4L15 10.5"></path>
               <path d="M9 13.5l-1.3 1.3a2.8 2.8 0 0 1-4-4L5 9.5"></path>
             </svg>
             <span data-i18n="trustShortLink">Link único de 9 dígitos descartável</span>
-          </div>
-          <div class="trust-item">
+          </li>
+          <li class="feature-item">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="10" cy="10" r="7.5"></circle>
-              <path d="M10 6v4.2l2.8 1.6"></path>
+              <path d="M11 2.5L4.5 11h5l-1 6.5L15.5 9h-5l.5-6.5z"></path>
             </svg>
             <span data-i18n="trustLowLatency">Baixa latência direto no navegador</span>
-          </div>
-        </div>
+          </li>
+        </ul>
       </section>
 
       <!-- HOST (PRESENTER) VIEW -->
       <section class="view view-host" id="viewHost" hidden>
         <div class="host-layout">
-          <div class="fluent-card share-panel">
+          <div class="card share-panel">
             <div class="share-panel-top">
               <div class="session-badges">
                 <span class="status-pill status-live">
@@ -291,7 +319,7 @@
               <div class="cred-block cred-block-link">
                 <span class="cred-label" data-i18n="shortLinkLabel">Link único encurtado</span>
                 <div class="link-copy-bar">
-                  <input type="text" id="hostShortLink" class="fluent-input mono" readonly aria-label="Link encurtado">
+                  <input type="text" id="hostShortLink" class="input mono" readonly aria-label="Link encurtado">
                   <button type="button" class="btn btn-primary" id="copyLinkBtn">
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <rect x="5.5" y="5.5" width="8" height="8" rx="1.4"></rect>
@@ -308,7 +336,7 @@
             <div class="video-stage">
               <video id="localPreview" autoplay playsinline muted></video>
               <div class="stage-pill-overlay">
-                <span class="overlay-chip" id="hostStreamMeta">—</span>
+                <span class="overlay-chip mono" id="hostStreamMeta">—</span>
                 <span class="overlay-chip overlay-chip-paused" id="hostPausedBadge" hidden data-i18n="videoPaused">Vídeo pausado</span>
               </div>
             </div>
@@ -319,53 +347,77 @@
       <!-- VIEWER VIEW -->
       <section class="view view-viewer" id="viewViewer" hidden>
         <div class="viewer-shell" id="viewerShell">
-          <div class="viewer-toolbar">
-            <div class="viewer-meta">
-              <span class="status-pill status-neutral" id="viewerStatusPill">
-                <span class="live-dot" id="viewerLiveDot" hidden aria-hidden="true"></span>
-                <span id="viewerStatusText" data-i18n="connecting">Conectando...</span>
-              </span>
-              <span class="status-pill status-neutral mono" id="viewerCodeBadge">000 000 000</span>
-              <span class="viewer-stats mono" id="viewerStats" hidden></span>
-            </div>
-
-            <div class="viewer-actions">
-              <button type="button" class="btn btn-subtle btn-sm" id="viewerMuteBtn" hidden>
-                <svg class="icon-vol-on" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3.5 8h3l4-3.5v11l-4-3.5h-3V8z"></path>
-                  <path d="M13.5 7.2a4 4 0 0 1 0 5.6"></path>
-                  <path d="M15.8 5a7 7 0 0 1 0 10"></path>
-                </svg>
-                <svg class="icon-vol-off" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
-                  <path d="M3.5 8h3l4-3.5v11l-4-3.5h-3V8z"></path>
-                  <path d="M13.5 8l4 4M17.5 8l-4 4"></path>
-                </svg>
-                <span id="viewerMuteLabel" data-i18n="mute">Silenciar</span>
-              </button>
-
-              <button type="button" class="btn btn-subtle btn-sm" id="viewerFitBtn">
-                <span id="viewerFitLabel" data-i18n="fitFill">Preencher</span>
-              </button>
-
-              <button type="button" class="btn btn-subtle btn-sm" id="viewerPipBtn" hidden>
-                <span data-i18n="pip">Miniatura</span>
-              </button>
-
-              <button type="button" class="btn btn-subtle btn-sm" id="viewerFullscreenBtn">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"></path>
-                </svg>
-                <span data-i18n="fullscreen">Tela cheia</span>
-              </button>
-
-              <button type="button" class="btn btn-danger btn-sm" id="viewerLeaveBtn">
-                <span data-i18n="leave">Sair</span>
-              </button>
-            </div>
-          </div>
-
           <div class="viewer-stage" id="viewerStage">
             <video id="remoteVideo" autoplay playsinline></video>
+
+            <div class="viewer-hud" id="viewerHud">
+              <div class="viewer-meta">
+                <span class="hud-chip" id="viewerStatusPill">
+                  <span class="live-dot" id="viewerLiveDot" hidden aria-hidden="true"></span>
+                  <span id="viewerStatusText" data-i18n="connecting">Conectando...</span>
+                </span>
+                <span class="hud-chip mono" id="viewerCodeBadge">000 000 000</span>
+                <span class="hud-chip hud-chip-quiet mono" id="viewerStats" hidden></span>
+              </div>
+            </div>
+
+            <div class="viewer-controls" id="viewerControls">
+              <div class="controls-group">
+                <div class="volume-group" id="viewerVolumeGroup" hidden>
+                  <button type="button" class="ctrl-btn" id="viewerMuteBtn">
+                    <svg class="icon-vol-on" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3.5 8h3l4-3.5v11l-4-3.5h-3V8z"></path>
+                      <path d="M13.5 7.2a4 4 0 0 1 0 5.6"></path>
+                      <path d="M15.8 5a7 7 0 0 1 0 10"></path>
+                    </svg>
+                    <svg class="icon-vol-off" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                      <path d="M3.5 8h3l4-3.5v11l-4-3.5h-3V8z"></path>
+                      <path d="M13.5 8l4 4M17.5 8l-4 4"></path>
+                    </svg>
+                    <span class="sr-only" id="viewerMuteLabel" data-i18n="mute">Silenciar</span>
+                  </button>
+                  <input type="range" class="volume-slider" id="viewerVolume" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+                </div>
+              </div>
+
+              <div class="controls-group">
+                <button type="button" class="ctrl-btn" id="viewerFitBtn">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2.5" y="4.5" width="15" height="11" rx="1.8"></rect>
+                    <path d="M6 8v4M14 8v4"></path>
+                  </svg>
+                  <span class="sr-only" id="viewerFitLabel" data-i18n="fitFill">Preencher</span>
+                </button>
+
+                <button type="button" class="ctrl-btn" id="viewerPipBtn" hidden>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2.5" y="4" width="15" height="12" rx="1.8"></rect>
+                    <rect x="10" y="10" width="5.5" height="4" rx="0.8" fill="currentColor"></rect>
+                  </svg>
+                  <span class="sr-only" data-i18n="pip">Miniatura</span>
+                </button>
+
+                <button type="button" class="ctrl-btn" id="viewerFullscreenBtn">
+                  <svg class="icon-fs-enter" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"></path>
+                  </svg>
+                  <svg class="icon-fs-exit" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                    <path d="M7.5 3.5v4h-4M12.5 3.5v4h4M7.5 16.5v-4h-4M12.5 16.5v-4h4"></path>
+                  </svg>
+                  <span class="sr-only" id="viewerFullscreenLabel" data-i18n="fullscreen">Tela cheia</span>
+                </button>
+
+                <span class="controls-sep" aria-hidden="true"></span>
+
+                <button type="button" class="ctrl-btn ctrl-btn-danger" id="viewerLeaveBtn">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 4.5H5a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 5 15.5h3"></path>
+                    <path d="M12.5 6.5L16 10l-3.5 3.5M16 10H8"></path>
+                  </svg>
+                  <span class="ctrl-label" data-i18n="leave">Sair</span>
+                </button>
+              </div>
+            </div>
 
             <button type="button" class="unmute-prompt" id="unmutePrompt" hidden>
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -377,7 +429,7 @@
 
             <div class="viewer-overlay" id="viewerOverlay">
               <div class="overlay-card">
-                <div class="fluent-spinner" id="viewerSpinner" aria-hidden="true"></div>
+                <div class="spinner" id="viewerSpinner" aria-hidden="true"></div>
                 <div class="overlay-icon" id="viewerOverlayIcon" hidden aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="2.5" y="4" width="19" height="13" rx="2"></rect>
@@ -395,12 +447,12 @@
               </div>
             </div>
           </div>
+          <p class="viewer-shortcuts" data-i18n="shortcutsHint">Atalhos: F tela cheia · M silenciar · ↑ ↓ volume · duplo clique para tela cheia</p>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- Fluent Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="/static/rate.js" defer></script>

@@ -8,7 +8,20 @@
       pageTitle: "QuickCast — Compartilhamento de tela",
       live: "AO VIVO",
       insecureContextWarning: "A captura de tela exige HTTPS (ou localhost). Acesse usando seu domínio seguro.",
-      heroTitle: "Compartilhe sua tela em segundos",
+      heroEyebrow: "P2P · WebRTC · sem cadastro",
+      heroTitle: "Compartilhe sua tela",
+      heroTitleAccent: "em segundos",
+      advancedOptions: "Opções da transmissão",
+      audioShortIsolated: "Áudio da janela/aba",
+      audioShortHelper: "Todo o PC (sem Discord)",
+      audioShortSystem: "Áudio do sistema",
+      audioShortOff: "Sem áudio",
+      contentShortMotion: "Prioriza fluidez",
+      contentShortDetail: "Prioriza nitidez",
+      uploadShort: "até {n} Mbps",
+      exitFullscreen: "Sair da tela cheia",
+      volume: "Volume",
+      shortcutsHint: "Atalhos: F tela cheia · M silenciar · ↑ ↓ volume · duplo clique para tela cheia",
       heroSubtitle: "Transmissão direta ponto a ponto via WebRTC com link curto exclusivo de 9 dígitos. Sem instalações ou contas.",
       shareCardTitle: "Transmitir tela",
       shareCardDesc: "Gere um código de 9 dígitos e um link encurtado para compartilhar sua tela ou janela.",
@@ -97,7 +110,20 @@
       pageTitle: "QuickCast — Screen Sharing",
       live: "LIVE",
       insecureContextWarning: "Screen capture requires HTTPS (or localhost). Open this app through your secure domain.",
-      heroTitle: "Share your screen in seconds",
+      heroEyebrow: "P2P · WebRTC · no sign-up",
+      heroTitle: "Share your screen",
+      heroTitleAccent: "in seconds",
+      advancedOptions: "Stream options",
+      audioShortIsolated: "Window/tab audio",
+      audioShortHelper: "Whole PC (no Discord)",
+      audioShortSystem: "System audio",
+      audioShortOff: "No audio",
+      contentShortMotion: "Favors smoothness",
+      contentShortDetail: "Favors sharpness",
+      uploadShort: "up to {n} Mbps",
+      exitFullscreen: "Exit fullscreen",
+      volume: "Volume",
+      shortcutsHint: "Shortcuts: F fullscreen · M mute · ↑ ↓ volume · double-click for fullscreen",
       heroSubtitle: "Direct peer-to-peer WebRTC screen sharing with a unique 9-digit short link. No installs or accounts.",
       shareCardTitle: "Share screen",
       shareCardDesc: "Generate a 9-digit code and shortened link to broadcast your screen or window.",
@@ -231,6 +257,8 @@
     viewerRemoteDescSet: false,
     viewerStatsTimerId: null,
     viewerEnded: false,
+    viewerVolume: 1,
+    controlsTimerId: null,
     toastTimerId: null
   };
 
@@ -252,6 +280,8 @@
     uploadSelect: document.getElementById("uploadSelect"),
     audioModeSelect: document.getElementById("audioModeSelect"),
     audioModeHint: document.getElementById("audioModeHint"),
+    advancedOptions: document.getElementById("advancedOptions"),
+    shareSummary: document.getElementById("shareSummary"),
     helperHint: document.getElementById("helperHint"),
     startShareBtn: document.getElementById("startShareBtn"),
 
@@ -283,12 +313,16 @@
     viewerStatusText: document.getElementById("viewerStatusText"),
     viewerCodeBadge: document.getElementById("viewerCodeBadge"),
     viewerStats: document.getElementById("viewerStats"),
+    viewerControls: document.getElementById("viewerControls"),
+    viewerVolumeGroup: document.getElementById("viewerVolumeGroup"),
+    viewerVolume: document.getElementById("viewerVolume"),
     viewerMuteBtn: document.getElementById("viewerMuteBtn"),
     viewerMuteLabel: document.getElementById("viewerMuteLabel"),
     viewerFitBtn: document.getElementById("viewerFitBtn"),
     viewerFitLabel: document.getElementById("viewerFitLabel"),
     viewerPipBtn: document.getElementById("viewerPipBtn"),
     viewerFullscreenBtn: document.getElementById("viewerFullscreenBtn"),
+    viewerFullscreenLabel: document.getElementById("viewerFullscreenLabel"),
     viewerLeaveBtn: document.getElementById("viewerLeaveBtn"),
     remoteVideo: document.getElementById("remoteVideo"),
     unmutePrompt: document.getElementById("unmutePrompt"),
@@ -325,6 +359,10 @@
     updatePauseButtonUI();
     updateHostAudioUI();
     updateMuteButtonUI();
+    updateFitButtonUI();
+    updateFullscreenUI();
+    updateShareSummary();
+    el.viewerVolume.setAttribute("aria-label", t("volume"));
   }
 
   function initTheme() {
@@ -413,6 +451,12 @@
     el.viewHost.hidden = mode !== "host";
     el.viewViewer.hidden = mode !== "viewer";
     el.topbarLivePill.hidden = mode !== "host";
+    document.body.dataset.view = mode;
+    if (mode === "viewer") {
+      showViewerControls();
+    } else {
+      clearTimeout(state.controlsTimerId);
+    }
   }
 
   function updateViewerCountText(count) {
@@ -1066,7 +1110,7 @@
 
     el.viewerCodeBadge.textContent = formatCode(clean);
     el.viewerStats.hidden = true;
-    el.viewerMuteBtn.hidden = true;
+    el.viewerVolumeGroup.hidden = true;
     el.unmutePrompt.hidden = true;
     el.viewerPipBtn.hidden = !document.pictureInPictureEnabled;
     setViewerStatus("connecting");
@@ -1207,11 +1251,11 @@
         if (el.remoteVideo.srcObject !== remoteStream) {
           el.remoteVideo.srcObject = remoteStream;
         }
-        el.remoteVideo.volume = 1.0;
+        el.remoteVideo.volume = state.viewerVolume;
 
         const hasAudio = remoteStream.getAudioTracks().length > 0;
         if (hasAudio) {
-          el.viewerMuteBtn.hidden = false;
+          el.viewerVolumeGroup.hidden = false;
         }
         attemptRemotePlayback(remoteStream);
       };
@@ -1220,6 +1264,7 @@
         if (pc.connectionState === "connected") {
           setViewerStatus("live");
           hideViewerOverlay();
+          showViewerControls();
           startViewerStats();
         } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
           if (!state.viewerEnded && state.mode === "viewer") {
@@ -1274,7 +1319,7 @@
     }
 
     el.remoteVideo.muted = false;
-    el.remoteVideo.volume = 1.0;
+    el.remoteVideo.volume = state.viewerVolume;
     try {
       await el.remoteVideo.play();
       el.unmutePrompt.hidden = true;
@@ -1298,6 +1343,107 @@
       offIcon.hidden = !muted;
     }
     el.viewerMuteLabel.textContent = muted ? t("unmute") : t("mute");
+    const level = muted ? 0 : state.viewerVolume;
+    el.viewerVolume.value = String(level);
+    el.viewerVolume.style.setProperty("--fill", `${Math.round(level * 100)}%`);
+    syncControlTitles();
+  }
+
+  function updateFitButtonUI() {
+    const filled = el.viewerStage.classList.contains("fill-mode");
+    el.viewerFitLabel.textContent = filled ? t("fitContain") : t("fitFill");
+    syncControlTitles();
+  }
+
+  function updateFullscreenUI() {
+    const full = Boolean(document.fullscreenElement);
+    el.viewerFullscreenLabel.textContent = full ? t("exitFullscreen") : t("fullscreen");
+    el.viewerFullscreenBtn.querySelector(".icon-fs-enter").hidden = full;
+    el.viewerFullscreenBtn.querySelector(".icon-fs-exit").hidden = !full;
+    syncControlTitles();
+  }
+
+  // Icon-only controls show their hidden label as a tooltip.
+  function syncControlTitles() {
+    el.viewerControls.querySelectorAll(".ctrl-btn").forEach((btn) => {
+      const label = btn.querySelector(".sr-only, .ctrl-label");
+      if (label) btn.title = label.textContent;
+    });
+  }
+
+  function setViewerVolume(level) {
+    const v = Math.min(1, Math.max(0, Math.round(level * 100) / 100));
+    if (v > 0) {
+      state.viewerVolume = v;
+      localStorage.setItem("qc_volume", String(v));
+      el.remoteVideo.volume = v;
+    }
+    const muted = v === 0;
+    if (el.remoteVideo.muted !== muted) {
+      el.remoteVideo.muted = muted;
+      state.viewerUserMuted = muted;
+      if (!muted) el.remoteVideo.play().catch(() => {});
+    }
+    el.unmutePrompt.hidden = true;
+    updateMuteButtonUI();
+  }
+
+  function toggleViewerMute() {
+    el.remoteVideo.muted = !el.remoteVideo.muted;
+    state.viewerUserMuted = el.remoteVideo.muted;
+    if (!el.remoteVideo.muted) {
+      el.remoteVideo.volume = state.viewerVolume;
+      el.remoteVideo.play().catch(() => {});
+    }
+    el.unmutePrompt.hidden = true;
+    updateMuteButtonUI();
+  }
+
+  async function toggleViewerFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await el.viewerStage.requestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen errors.
+    }
+  }
+
+  // Controls fade out while the stream plays untouched, like a video player.
+  function showViewerControls() {
+    el.viewerStage.classList.remove("controls-hidden");
+    clearTimeout(state.controlsTimerId);
+    state.controlsTimerId = setTimeout(() => {
+      const busy = !el.viewerOverlay.hidden ||
+        el.viewerControls.matches(":hover") ||
+        el.viewerControls.contains(document.activeElement);
+      if (state.mode === "viewer" && !busy) {
+        el.viewerStage.classList.add("controls-hidden");
+      } else if (state.mode === "viewer") {
+        showViewerControls();
+      }
+    }, 2800);
+  }
+
+  function handleViewerKeys(e) {
+    if (state.mode !== "viewer" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target instanceof HTMLElement && e.target.matches("input:not([type=range]), textarea, select")) return;
+    const key = e.key.toLowerCase();
+    if (key === "f") {
+      toggleViewerFullscreen();
+    } else if (key === "m") {
+      if (!el.viewerVolumeGroup.hidden) toggleViewerMute();
+    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      if (el.viewerVolumeGroup.hidden || e.target === el.viewerVolume) return;
+      const current = el.remoteVideo.muted ? 0 : state.viewerVolume;
+      setViewerVolume(current + (e.key === "ArrowUp" ? 0.1 : -0.1));
+    } else {
+      return;
+    }
+    e.preventDefault();
+    showViewerControls();
   }
 
   function startViewerStats() {
@@ -1399,6 +1545,50 @@
     el.helperHint.hidden = !helper;
   }
 
+  const SHARE_PREF_SELECTS = ["qualitySelect", "contentSelect", "audioModeSelect", "uploadSelect"];
+  const AUDIO_SHORT_KEYS = {
+    isolated: "audioShortIsolated",
+    helper: "audioShortHelper",
+    system: "audioShortSystem",
+    off: "audioShortOff"
+  };
+
+  function loadSharePrefs() {
+    let prefs = {};
+    try {
+      prefs = JSON.parse(localStorage.getItem("qc_share_prefs") || "{}") || {};
+    } catch {
+      prefs = {};
+    }
+    for (const id of SHARE_PREF_SELECTS) {
+      const select = el[id];
+      const saved = prefs[id];
+      if (typeof saved === "string" && Array.from(select.options).some((o) => o.value === saved)) {
+        select.value = saved;
+      }
+    }
+    const volume = Number(localStorage.getItem("qc_volume"));
+    if (volume > 0 && volume <= 1) state.viewerVolume = volume;
+  }
+
+  function saveSharePrefs() {
+    const prefs = {};
+    for (const id of SHARE_PREF_SELECTS) prefs[id] = el[id].value;
+    localStorage.setItem("qc_share_prefs", JSON.stringify(prefs));
+  }
+
+  // One line under "Stream options" so the choices stay visible when collapsed.
+  function updateShareSummary() {
+    const quality = el.qualitySelect.selectedOptions[0];
+    const match = quality && quality.textContent.match(/\(([^)]+)\)/);
+    const parts = [match ? match[1] : el.qualitySelect.value];
+    parts.push(t(el.contentSelect.value === "detail" ? "contentShortDetail" : "contentShortMotion"));
+    parts.push(t(AUDIO_SHORT_KEYS[el.audioModeSelect.value] || "audioShortIsolated"));
+    const upload = Number(el.uploadSelect.value);
+    if (upload > 0) parts.push(t("uploadShort", { n: upload }));
+    el.shareSummary.textContent = parts.join(" · ");
+  }
+
   function bindEvents() {
     el.themeToggle.addEventListener("click", toggleTheme);
     el.langToggle.addEventListener("click", toggleLang);
@@ -1414,6 +1604,12 @@
 
     el.startShareBtn.addEventListener("click", startHosting);
     el.audioModeSelect.addEventListener("change", updateAudioHint);
+    SHARE_PREF_SELECTS.forEach((id) => {
+      el[id].addEventListener("change", () => {
+        saveSharePrefs();
+        updateShareSummary();
+      });
+    });
     el.hostMuteAudioBtn.addEventListener("click", toggleHostAudio);
     el.switchScreenBtn.addEventListener("click", switchSharedScreen);
     el.pauseVideoBtn.addEventListener("click", togglePauseVideo);
@@ -1438,29 +1634,21 @@
       startViewing(el.codeInput.value, true);
     });
 
-    el.viewerMuteBtn.addEventListener("click", () => {
-      el.remoteVideo.muted = !el.remoteVideo.muted;
-      state.viewerUserMuted = el.remoteVideo.muted;
-      if (!el.remoteVideo.muted) {
-        el.remoteVideo.volume = 1.0;
-        el.remoteVideo.play().catch(() => {});
-      }
-      el.unmutePrompt.hidden = true;
-      updateMuteButtonUI();
-    });
+    el.viewerMuteBtn.addEventListener("click", toggleViewerMute);
+    el.viewerVolume.addEventListener("input", () => setViewerVolume(Number(el.viewerVolume.value)));
 
     el.unmutePrompt.addEventListener("click", () => {
       state.viewerUserMuted = false;
       el.remoteVideo.muted = false;
-      el.remoteVideo.volume = 1.0;
+      el.remoteVideo.volume = state.viewerVolume;
       el.remoteVideo.play().catch(() => {});
       el.unmutePrompt.hidden = true;
       updateMuteButtonUI();
     });
 
     el.viewerFitBtn.addEventListener("click", () => {
-      const filled = el.viewerStage.classList.toggle("fill-mode");
-      el.viewerFitLabel.textContent = filled ? t("fitContain") : t("fitFill");
+      el.viewerStage.classList.toggle("fill-mode");
+      updateFitButtonUI();
     });
 
     el.viewerPipBtn.addEventListener("click", async () => {
@@ -1475,17 +1663,13 @@
       }
     });
 
-    el.viewerFullscreenBtn.addEventListener("click", async () => {
-      try {
-        if (document.fullscreenElement) {
-          await document.exitFullscreen();
-        } else {
-          await el.viewerStage.requestFullscreen();
-        }
-      } catch {
-        // Ignore fullscreen errors.
-      }
+    el.viewerFullscreenBtn.addEventListener("click", toggleViewerFullscreen);
+    document.addEventListener("fullscreenchange", updateFullscreenUI);
+    document.addEventListener("keydown", handleViewerKeys);
+    ["pointermove", "pointerdown", "focusin"].forEach((type) => {
+      el.viewerStage.addEventListener(type, showViewerControls);
     });
+    el.remoteVideo.addEventListener("dblclick", toggleViewerFullscreen);
 
     el.viewerLeaveBtn.addEventListener("click", leaveViewer);
     el.viewerHomeBtn.addEventListener("click", leaveViewer);
@@ -1513,9 +1697,11 @@
 
   async function init() {
     initTheme();
+    loadSharePrefs();
     initLang();
     bindEvents();
     updateAudioHint(); // The browser may restore the previous choice on reload.
+    updateShareSummary();
 
     if (!window.isSecureContext) {
       el.insecureBanner.hidden = false;
