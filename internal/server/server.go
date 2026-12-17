@@ -42,7 +42,7 @@ func New(cfg config.Config, staticFS fs.FS, logger *slog.Logger, version string)
 		cfg:       cfg,
 		rooms:     room.NewManager(cfg.MaxRooms, cfg.MaxViewers, cfg.HostConnectTTL),
 		staticFS:  staticFS,
-		indexHTML: indexHTML,
+		indexHTML: versionAssets(indexHTML, staticFS),
 		logger:    logger,
 		version:   version,
 		limiter:   newIPRateLimiter(cfg.CreateRatePerMin, time.Minute),
