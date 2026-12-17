@@ -146,21 +146,6 @@
                   </div>
 
                   <div class="field-group">
-                    <label class="field-label" for="audioModeSelect" data-i18n="audioModeLabel">Áudio da transmissão</label>
-                    <select id="audioModeSelect" class="input select">
-                      <option value="isolated" data-i18n="audioModeIsolated">Somente janela ou aba (ignora Discord/calls)</option>
-                      <option value="helper" data-i18n="audioModeHelper">Todo o PC, menos o Discord (requer QuickCast Audio)</option>
-                      <option value="system" data-i18n="audioModeSystem">Áudio completo do sistema (tela inteira)</option>
-                      <option value="off" data-i18n="audioModeOff">Sem áudio</option>
-                    </select>
-                    <span class="field-hint" id="audioModeHint" data-i18n="audioModeHint">Ao compartilhar uma Janela ou Aba, apenas o som dela é enviado (o Discord fica de fora).</span>
-                    <span class="field-hint field-hint-callout" id="helperHint" hidden>
-                      <span data-i18n="helperHint">Abra o QuickCast Audio no Windows 11 antes de transmitir. Ele captura todos os sons, menos o Discord.</span>
-                      <a href="https://github.com/robertocjunior/quickcast/releases/latest/download/quickcast-audio.exe" rel="noopener" data-i18n="helperDownload">Baixar QuickCast Audio</a>
-                    </span>
-                  </div>
-
-                  <div class="field-group">
                     <label class="field-label" for="uploadSelect" data-i18n="uploadLabel">Limite de upload</label>
                     <select id="uploadSelect" class="input select" aria-describedby="uploadHint">
                       <option value="0" data-i18n="uploadAuto">Automático — Recomendado</option>
@@ -456,7 +441,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="/static/rate.js" defer></script>
-  <script src="/static/helper-audio.js" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

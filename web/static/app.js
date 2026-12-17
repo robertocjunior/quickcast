@@ -12,10 +12,6 @@
       heroTitle: "Compartilhe sua tela",
       heroTitleAccent: "em segundos",
       advancedOptions: "Opções da transmissão",
-      audioShortIsolated: "Áudio da janela/aba",
-      audioShortHelper: "Todo o PC (sem Discord)",
-      audioShortSystem: "Áudio do sistema",
-      audioShortOff: "Sem áudio",
       contentShortMotion: "Prioriza fluidez",
       contentShortDetail: "Prioriza nitidez",
       uploadShort: "até {n} Mbps",
@@ -29,32 +25,18 @@
       qualityBalanced: "Full HD (1080p · 30 fps) — Recomendado",
       qualitySmooth: "Alta fluidez (1080p · 60 fps)",
       qualityLite: "Economia de banda (720p · 30 fps)",
-      audioModeLabel: "Áudio da transmissão",
       contentLabel: "Tipo de conteúdo",
       contentMotion: "Jogo ou vídeo (prioriza fluidez)",
       contentDetail: "Texto ou código (prioriza nitidez)",
       uploadLabel: "Limite de upload",
       uploadAuto: "Automático — Recomendado",
       uploadHint: "Total dividido entre todos que assistem. Se sua internet engasgar, escolha cerca de 70% do seu upload.",
-      audioModeIsolated: "Somente janela ou aba (ignora Discord/calls)",
-      audioModeHelper: "Todo o PC, menos o Discord (requer QuickCast Audio)",
-      audioModeSystem: "Áudio completo do sistema (tela inteira)",
-      audioModeOff: "Sem áudio",
-      audioModeHint: "Ao compartilhar uma Janela ou Aba, apenas o som dela é enviado (o Discord fica de fora).",
-      helperHint: "Abra o QuickCast Audio no Windows 11 antes de transmitir. Ele captura todos os sons, menos o Discord.",
-      helperDownload: "Baixar QuickCast Audio",
-      helperConnecting: "Procurando o QuickCast Audio...",
-      helperPending: "Confirme a permissão na janela do QuickCast Audio",
-      helperMissing: "Sem áudio — abra o QuickCast Audio neste PC",
-      helperDenied: "Sem áudio — permissão negada; reabra o QuickCast Audio",
-      helperError: "Sem áudio — falha na captura; veja a janela do QuickCast Audio",
-      helperLive: "Áudio ativo (sem Discord)",
       startShare: "Iniciar transmissão",
       muteAudio: "Silenciar áudio",
       unmuteAudio: "Ativar áudio",
       audioActive: "Áudio ativo",
       audioMuted: "Áudio silenciado",
-      audioNotCaptured: "Sem áudio — escolha uma Janela/Aba com som ou ative \"Áudio completo do sistema\"",
+      audioNotCaptured: "Sem áudio",
       watchCardTitle: "Assistir transmissão",
       watchCardDesc: "Digite o código de 9 dígitos ou cole o link curto recebido do apresentador.",
       codeLabel: "Código de 9 dígitos",
@@ -114,10 +96,6 @@
       heroTitle: "Share your screen",
       heroTitleAccent: "in seconds",
       advancedOptions: "Stream options",
-      audioShortIsolated: "Window/tab audio",
-      audioShortHelper: "Whole PC (no Discord)",
-      audioShortSystem: "System audio",
-      audioShortOff: "No audio",
       contentShortMotion: "Favors smoothness",
       contentShortDetail: "Favors sharpness",
       uploadShort: "up to {n} Mbps",
@@ -131,32 +109,18 @@
       qualityBalanced: "Full HD (1080p · 30 fps) — Recommended",
       qualitySmooth: "High smoothness (1080p · 60 fps)",
       qualityLite: "Low bandwidth (720p · 30 fps)",
-      audioModeLabel: "Stream audio",
       contentLabel: "Content type",
       contentMotion: "Game or video (favors smoothness)",
       contentDetail: "Text or code (favors sharpness)",
       uploadLabel: "Upload limit",
       uploadAuto: "Automatic — Recommended",
       uploadHint: "Total shared by everyone watching. If your connection chokes, pick about 70% of your upload speed.",
-      audioModeIsolated: "Window or tab only (excludes Discord/calls)",
-      audioModeHelper: "Whole PC except Discord (requires QuickCast Audio)",
-      audioModeSystem: "Full system audio (entire screen)",
-      audioModeOff: "No audio",
-      audioModeHint: "When sharing a Window or Tab, only its audio is sent (Discord stays excluded).",
-      helperHint: "Open QuickCast Audio on Windows 11 before sharing. It captures every sound except Discord.",
-      helperDownload: "Download QuickCast Audio",
-      helperConnecting: "Looking for QuickCast Audio...",
-      helperPending: "Confirm the permission in the QuickCast Audio window",
-      helperMissing: "No audio — open QuickCast Audio on this PC",
-      helperDenied: "No audio — permission denied; reopen QuickCast Audio",
-      helperError: "No audio — capture failed; check the QuickCast Audio window",
-      helperLive: "Audio live (no Discord)",
       startShare: "Start sharing",
       muteAudio: "Mute audio",
       unmuteAudio: "Unmute audio",
       audioActive: "Audio live",
       audioMuted: "Audio muted",
-      audioNotCaptured: "No audio — pick a Window/Tab with audio or enable \"Full system audio\"",
+      audioNotCaptured: "No audio",
       watchCardTitle: "Watch broadcast",
       watchCardDesc: "Enter the 9-digit code or paste the short link from the presenter.",
       codeLabel: "9-digit code",
@@ -218,15 +182,6 @@
 
   const RATE_INTERVAL_MS = 2000;
 
-  const HELPER_STATUS_KEYS = {
-    connecting: "helperConnecting",
-    pending: "helperPending",
-    missing: "helperMissing",
-    denied: "helperDenied",
-    error: "helperError",
-    live: "helperLive"
-  };
-
   const state = {
     lang: "pt-BR",
     config: {
@@ -246,8 +201,6 @@
     hostBudget: 0, // upload budget in bps, shared by all viewers
     hostRateTimerId: null,
     hostNetText: "",
-    helperAudio: null,
-    helperStatus: "",
     hostStartTs: 0,
     hostTimerId: null,
     viewerPC: null,
@@ -278,11 +231,8 @@
     qualitySelect: document.getElementById("qualitySelect"),
     contentSelect: document.getElementById("contentSelect"),
     uploadSelect: document.getElementById("uploadSelect"),
-    audioModeSelect: document.getElementById("audioModeSelect"),
-    audioModeHint: document.getElementById("audioModeHint"),
     advancedOptions: document.getElementById("advancedOptions"),
     shareSummary: document.getElementById("shareSummary"),
-    helperHint: document.getElementById("helperHint"),
     startShareBtn: document.getElementById("startShareBtn"),
 
     joinForm: document.getElementById("joinForm"),
@@ -482,32 +432,19 @@
     }
     const audioTracks = state.localStream.getAudioTracks();
     el.hostAudioBadge.classList.remove("status-neutral", "status-ok", "status-warn");
-    if (state.helperAudio && state.helperStatus !== "live") {
-      const waiting = state.helperStatus === "connecting" || state.helperStatus === "pending";
-      el.hostAudioBadge.hidden = false;
-      el.hostAudioBadge.classList.add(waiting ? "status-neutral" : "status-warn");
-      el.hostAudioBadge.textContent = t(HELPER_STATUS_KEYS[state.helperStatus] || "helperConnecting");
-      el.hostMuteAudioBtn.hidden = true;
-    } else if (audioTracks.length > 0) {
-      el.hostAudioBadge.hidden = false;
-      el.hostMuteAudioBtn.hidden = false;
-      if (state.hostAudioMuted) {
-        el.hostAudioBadge.classList.add("status-neutral");
-        el.hostAudioBadge.textContent = t("audioMuted");
-        el.hostMuteAudioLabel.textContent = t("unmuteAudio");
-      } else {
-        el.hostAudioBadge.classList.add("status-ok");
-        el.hostAudioBadge.textContent = t(state.helperAudio ? "helperLive" : "audioActive");
-        el.hostMuteAudioLabel.textContent = t("muteAudio");
-      }
-    } else if (el.audioModeSelect.value !== "off") {
-      el.hostAudioBadge.hidden = false;
-      el.hostAudioBadge.classList.add("status-warn");
+    el.hostAudioBadge.hidden = false;
+    el.hostMuteAudioBtn.hidden = audioTracks.length === 0;
+    if (audioTracks.length === 0) {
+      el.hostAudioBadge.classList.add("status-neutral");
       el.hostAudioBadge.textContent = t("audioNotCaptured");
-      el.hostMuteAudioBtn.hidden = true;
+    } else if (state.hostAudioMuted) {
+      el.hostAudioBadge.classList.add("status-neutral");
+      el.hostAudioBadge.textContent = t("audioMuted");
+      el.hostMuteAudioLabel.textContent = t("unmuteAudio");
     } else {
-      el.hostAudioBadge.hidden = true;
-      el.hostMuteAudioBtn.hidden = true;
+      el.hostAudioBadge.classList.add("status-ok");
+      el.hostAudioBadge.textContent = t("audioActive");
+      el.hostMuteAudioLabel.textContent = t("muteAudio");
     }
   }
 
@@ -558,25 +495,22 @@
       throw new Error("UNSUPPORTED");
     }
     const preset = QUALITY_PRESETS[el.qualitySelect.value] || QUALITY_PRESETS["1080p30"];
-    const audioMode = el.audioModeSelect.value || "isolated";
-    const includeAudio = audioMode === "isolated" || audioMode === "system";
-    const includeSystemAudio = audioMode === "system";
     const richConstraints = {
       video: {
         ...preset,
         cursor: "always"
       },
-      audio: includeAudio
-        ? {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false,
-            channelCount: 2,
-            sampleRate: 48000
-          }
-        : false,
-      windowAudio: includeAudio ? "window" : "exclude",
-      systemAudio: includeSystemAudio ? "include" : "exclude",
+      // All of the PC's sound, Discord included; the browser picker's
+      // "share audio" checkbox is how the presenter sends none.
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: 2,
+        sampleRate: 48000
+      },
+      windowAudio: "system",
+      systemAudio: "include",
       surfaceSwitching: "include",
       selfBrowserSurface: "exclude"
     };
@@ -588,7 +522,7 @@
       if (err && (err.name === "TypeError" || err.name === "OverconstrainedError")) {
         stream = await navigator.mediaDevices.getDisplayMedia({
           video: { ...preset },
-          audio: includeAudio
+          audio: true
         });
       } else {
         throw err;
@@ -596,40 +530,11 @@
     }
 
     const video = stream.getVideoTracks()[0];
-    if (video) {
-      video.contentHint = el.contentSelect.value;
-      // Browsers may ignore systemAudio; the whole screen always carries the calls.
-      if (audioMode === "isolated" && video.getSettings().displaySurface === "monitor") {
-        stream.getAudioTracks().forEach((tr) => {
-          stream.removeTrack(tr);
-          tr.stop();
-        });
-      }
-    }
+    if (video) video.contentHint = el.contentSelect.value;
     stream.getAudioTracks().forEach((tr) => {
       tr.contentHint = "music";
     });
-    if (state.helperAudio) stream.addTrack(state.helperAudio.track);
     return stream;
-  }
-
-  async function startHelperAudio(stream) {
-    try {
-      state.helperAudio = await window.QuickCastHelperAudio.start((status) => {
-        state.helperStatus = status;
-        updateHostAudioUI();
-      });
-      state.helperAudio.track.contentHint = "music";
-      stream.addTrack(state.helperAudio.track);
-    } catch {
-      showToast(t("helperError"));
-    }
-  }
-
-  function stopHelperAudio() {
-    if (state.helperAudio) state.helperAudio.stop();
-    state.helperAudio = null;
-    state.helperStatus = "";
   }
 
   // Asks the browser which codecs this PC encodes in hardware, for the chosen quality.
@@ -753,14 +658,12 @@
     el.startShareBtn.disabled = true;
     try {
       const stream = await captureScreen();
-      if (el.audioModeSelect.value === "helper") await startHelperAudio(stream);
       state.hostCodecs = await loadHostCodecs().catch(() => null);
       const res = await fetch("/api/rooms", { method: "POST" }).catch((err) => {
         stream.getTracks().forEach((tr) => tr.stop());
         throw err;
       });
       if (!res.ok) {
-        stopHelperAudio();
         stream.getTracks().forEach((tr) => tr.stop());
         const errBody = await res.json().catch(() => ({}));
         showToast(errBody.error || t("errConnTitle"));
@@ -793,7 +696,6 @@
 
       connectHostSignaling();
     } catch (err) {
-      stopHelperAudio();
       if (err && err.message === "UNSUPPORTED") {
         showToast(t("errUnsupported"));
       } else {
@@ -1028,7 +930,6 @@
 
       if (oldStream) {
         oldStream.getTracks().forEach((tr) => {
-          if (state.helperAudio && tr === state.helperAudio.track) return;
           tr.onended = null;
           tr.stop();
         });
@@ -1078,7 +979,6 @@
       });
       state.localStream = null;
     }
-    stopHelperAudio();
 
     el.localPreview.srcObject = null;
     state.roomCode = "";
@@ -1539,19 +1439,7 @@
     }
   }
 
-  function updateAudioHint() {
-    const helper = el.audioModeSelect.value === "helper";
-    el.audioModeHint.hidden = helper;
-    el.helperHint.hidden = !helper;
-  }
-
-  const SHARE_PREF_SELECTS = ["qualitySelect", "contentSelect", "audioModeSelect", "uploadSelect"];
-  const AUDIO_SHORT_KEYS = {
-    isolated: "audioShortIsolated",
-    helper: "audioShortHelper",
-    system: "audioShortSystem",
-    off: "audioShortOff"
-  };
+  const SHARE_PREF_SELECTS = ["qualitySelect", "contentSelect", "uploadSelect"];
 
   function loadSharePrefs() {
     let prefs = {};
@@ -1583,7 +1471,6 @@
     const match = quality && quality.textContent.match(/\(([^)]+)\)/);
     const parts = [match ? match[1] : el.qualitySelect.value];
     parts.push(t(el.contentSelect.value === "detail" ? "contentShortDetail" : "contentShortMotion"));
-    parts.push(t(AUDIO_SHORT_KEYS[el.audioModeSelect.value] || "audioShortIsolated"));
     const upload = Number(el.uploadSelect.value);
     if (upload > 0) parts.push(t("uploadShort", { n: upload }));
     el.shareSummary.textContent = parts.join(" · ");
@@ -1603,7 +1490,6 @@
     });
 
     el.startShareBtn.addEventListener("click", startHosting);
-    el.audioModeSelect.addEventListener("change", updateAudioHint);
     SHARE_PREF_SELECTS.forEach((id) => {
       el[id].addEventListener("change", () => {
         saveSharePrefs();
@@ -1700,7 +1586,6 @@
     loadSharePrefs();
     initLang();
     bindEvents();
-    updateAudioHint(); // The browser may restore the previous choice on reload.
     updateShareSummary();
 
     if (!window.isSecureContext) {
