@@ -13,7 +13,6 @@
       advancedOptions: "Opções da transmissão",
       contentShortMotion: "Prioriza fluidez",
       contentShortDetail: "Prioriza nitidez",
-      uploadShort: "até {n} Mbps",
       exitFullscreen: "Sair da tela cheia",
       volume: "Volume",
       shortcutsHint: "Atalhos: F tela cheia · M silenciar · ↑ ↓ volume · duplo clique para tela cheia",
@@ -27,9 +26,6 @@
       contentLabel: "Tipo de conteúdo",
       contentMotion: "Jogo ou vídeo (prioriza fluidez)",
       contentDetail: "Texto ou código (prioriza nitidez)",
-      uploadLabel: "Limite de upload",
-      uploadAuto: "Automático — Recomendado",
-      uploadHint: "Total dividido entre todos que assistem. Se sua internet engasgar, escolha cerca de 70% do seu upload.",
       startShare: "Iniciar transmissão",
       muteAudio: "Silenciar áudio",
       unmuteAudio: "Ativar áudio",
@@ -93,7 +89,6 @@
       advancedOptions: "Stream options",
       contentShortMotion: "Favors smoothness",
       contentShortDetail: "Favors sharpness",
-      uploadShort: "up to {n} Mbps",
       exitFullscreen: "Exit fullscreen",
       volume: "Volume",
       shortcutsHint: "Shortcuts: F fullscreen · M mute · ↑ ↓ volume · double-click for fullscreen",
@@ -107,9 +102,6 @@
       contentLabel: "Content type",
       contentMotion: "Game or video (favors smoothness)",
       contentDetail: "Text or code (favors sharpness)",
-      uploadLabel: "Upload limit",
-      uploadAuto: "Automatic — Recommended",
-      uploadHint: "Total shared by everyone watching. If your connection chokes, pick about 70% of your upload speed.",
       startShare: "Start sharing",
       muteAudio: "Mute audio",
       unmuteAudio: "Unmute audio",
@@ -222,7 +214,6 @@
 
     qualitySelect: document.getElementById("qualitySelect"),
     contentSelect: document.getElementById("contentSelect"),
-    uploadSelect: document.getElementById("uploadSelect"),
     advancedOptions: document.getElementById("advancedOptions"),
     shareSummary: document.getElementById("shareSummary"),
     startShareBtn: document.getElementById("startShareBtn"),
@@ -556,10 +547,6 @@
     return rate.sortCodecs(codecs).map((c) => c.codec);
   }
 
-  function uploadLimit() {
-    return Number(el.uploadSelect.value) * 1_000_000;
-  }
-
   // Applies each viewer's share of the upload. Runs on every join and leave, so
   // the others make room before the newcomer starts.
   function applyBitrates() {
@@ -635,7 +622,7 @@
     const wantedBps = entries.reduce(
       (sum, e) => sum + rate.targetBitrate(el.qualitySelect.value, e.net.codec) + rate.AUDIO_BPS, 0);
     state.hostBudget = rate.nextBudget(state.hostBudget, {
-      congested: rate.isCongested(samples), sentBps, wantedBps, limit: uploadLimit()
+      congested: rate.isCongested(samples), sentBps, wantedBps
     });
     applyBitrates();
 
@@ -681,7 +668,7 @@
       updateHostAudioUI();
       updateHostStreamMeta();
       startHostTimer();
-      state.hostBudget = uploadLimit() || rate.START_BUDGET_BPS;
+      state.hostBudget = rate.START_BUDGET_BPS;
       clearInterval(state.hostRateTimerId);
       state.hostRateTimerId = setInterval(() => updateRates().catch(() => {}), RATE_INTERVAL_MS);
       setView("host");
@@ -1431,7 +1418,7 @@
     }
   }
 
-  const SHARE_PREF_SELECTS = ["qualitySelect", "contentSelect", "uploadSelect"];
+  const SHARE_PREF_SELECTS = ["qualitySelect", "contentSelect"];
 
   function loadSharePrefs() {
     let prefs = {};
@@ -1463,8 +1450,6 @@
     const match = quality && quality.textContent.match(/\(([^)]+)\)/);
     const parts = [match ? match[1] : el.qualitySelect.value];
     parts.push(t(el.contentSelect.value === "detail" ? "contentShortDetail" : "contentShortMotion"));
-    const upload = Number(el.uploadSelect.value);
-    if (upload > 0) parts.push(t("uploadShort", { n: upload }));
     el.shareSummary.textContent = parts.join(" · ");
   }
 
