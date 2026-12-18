@@ -1,7 +1,9 @@
 # Instruções para agentes
 
-## Branches: `dev` antes de `main`
+## Fluxo: local, depois `dev`, depois `main`
 
+- Teste primeiro na própria máquina: rode as verificações abaixo, suba o servidor com `go run .` e confira a tela em http://localhost:8080 (o navegador permite captura de tela em `localhost` sem HTTPS). Só faça push depois disso.
+- A `dev` (homologação, https://hmlcast.rbcj.com.br) é para testes que precisam vir de fora da máquina (outra rede, celular, vários espectadores) ou para o dono e os amigos testarem. Não use a hml para validar o que dá para ver local.
 - Todo commit vai primeiro para a branch `dev`. Nunca faça commit nem push direto na `main`.
 - A `main` só recebe código depois que, na `dev`:
   1. os workflows **CI**, **Docker** e, se `agent/**` mudou, **Agent (Windows)** terminaram com sucesso;
