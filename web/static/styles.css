@@ -345,7 +345,7 @@ body[data-view="viewer"] .main-container {
 }
 
 .hero-title {
-  margin: 0 0 14px;
+  margin: 0;
   font-family: var(--font-display);
   font-size: clamp(28px, 4.2vw, 40px);
   font-weight: 600;
@@ -356,13 +356,6 @@ body[data-view="viewer"] .main-container {
 .hero-title-accent {
   display: block;
   color: var(--accent-text);
-}
-
-.hero-subtitle {
-  margin: 0 auto;
-  max-width: 560px;
-  font-size: 16px;
-  color: var(--text-secondary);
 }
 
 .card-grid {
