@@ -2,7 +2,7 @@ name: Agent (Windows)
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - "agent/**"
       - ".github/workflows/agent.yml"
@@ -14,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+# Installers built from dev come preset to the homologation server.
+env:
+  DEFAULT_SERVER: ${{ github.ref == 'refs/heads/dev' && 'https://hmlcast.rbcj.com.br' || 'https://cast.rbcj.com.br' }}
 
 jobs:
   build-windows:
@@ -64,7 +68,7 @@ jobs:
           windres rsrc_windows.rc -O coff -o rsrc_windows_amd64.syso
           CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
             go build -trimpath \
-            -ldflags="-H=windowsgui -s -w -X main.version=${VERSION}" \
+            -ldflags="-H=windowsgui -s -w -X main.version=${VERSION} -X github.com/robertocjunior/quickcast/agent/internal/config.DefaultServerURL=${DEFAULT_SERVER}" \
             -o quickcast-agent.exe .
           echo "Linked DLLs:"
           objdump -p quickcast-agent.exe | grep "DLL Name:"
@@ -82,7 +86,7 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $shortSha = "${{ github.sha }}".Substring(0, 7)
-          & $iscc "/DAppVersion=0.2.0-ci.$shortSha" "/DOutputDir=..\..\dist" "/DSourceExe=..\quickcast-agent.exe" "agent\installer\quickcast.iss"
+          & $iscc "/DAppVersion=0.2.0-ci.$shortSha" "/DDefaultServer=$env:DEFAULT_SERVER" "/DOutputDir=..\..\dist" "/DSourceExe=..\quickcast-agent.exe" "agent\installer\quickcast.iss"
           Get-ChildItem dist
 
       - name: Upload Windows Installer artifact

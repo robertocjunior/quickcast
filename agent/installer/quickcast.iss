@@ -10,6 +10,12 @@
   #define SourceExe "..\quickcast-agent.exe"
 #endif
 
+; Server preset on a fresh install. The user can change it on the
+; "Servidor QuickCast" page. Override with /DDefaultServer=https://...
+#ifndef DefaultServer
+  #define DefaultServer "https://cast.rbcj.com.br"
+#endif
+
 [Setup]
 AppId={{8F6C6C14-4C93-4A5A-9D8C-2A77D90E1B42}
 AppName=QuickCast
@@ -70,11 +76,11 @@ begin
   ServerPage := CreateInputQueryPage(
     wpSelectTasks,
     'Servidor QuickCast',
-    'Informe o endereço DNS do seu servidor QuickCast (opcional).',
-    'Você pode informar seu domínio agora (ex: https://cast.seudominio.com) ou configurar depois clicando com o botão direito no ícone do QuickCast na bandeja do sistema.'
+    'Endereço do servidor QuickCast.',
+    'O padrão é o servidor público {#DefaultServer}. Se você tem a sua própria instalação, troque pelo seu domínio (ex: https://cast.seudominio.com). Dá para mudar depois clicando com o botão direito no ícone do QuickCast na bandeja do sistema.'
   );
   ServerPage.Add('Endereço DNS do servidor:', False);
-  ServerPage.Values[0] := '';
+  ServerPage.Values[0] := '{#DefaultServer}';
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

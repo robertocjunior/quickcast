@@ -22,6 +22,12 @@ type Config struct {
 	StartWithWindows bool     `json:"startWithWindows"`
 }
 
+// DefaultServerURL is the QuickCast server preset on a fresh install. Users can
+// change it in the installer or in the tray settings. Builds can override it:
+//
+//	go build -ldflags "-X github.com/robertocjunior/quickcast/agent/internal/config.DefaultServerURL=https://cast.example.com"
+var DefaultServerURL = "https://cast.rbcj.com.br"
+
 // DefaultExcludeProcesses are excluded from Windows WASAPI loopback audio by default.
 var DefaultExcludeProcesses = []string{
 	"Discord.exe",
@@ -34,7 +40,7 @@ func Default() Config {
 	procs := make([]string, len(DefaultExcludeProcesses))
 	copy(procs, DefaultExcludeProcesses)
 	return Config{
-		ServerURL:        "",
+		ServerURL:        DefaultServerURL,
 		MonitorIndex:     0,
 		Quality:          "1080p30",
 		ExcludeDiscord:   true,

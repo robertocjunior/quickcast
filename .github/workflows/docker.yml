@@ -1,8 +1,10 @@
 name: Docker
 
+# main -> image :latest, deployed to production (cast.rbcj.com.br)
+# dev  -> image :dev,    deployed to homologation (hmlcast.rbcj.com.br)
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - "**.go"
       - "go.mod"
@@ -10,6 +12,7 @@ on:
       - "web/**"
       - "Dockerfile"
       - ".dockerignore"
+      - "deploy/**"
       - ".github/workflows/docker.yml"
   workflow_dispatch:
 
@@ -74,6 +77,7 @@ jobs:
           images: ${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
             type=sha,prefix=sha-
 
       - name: Build and push (linux amd64 and arm64)
@@ -96,3 +100,71 @@ jobs:
           subject-name: ${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+  # Ships the image just published to the server over SSH. Needs the repository
+  # secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS.
+  deploy:
+    needs: publish
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'homologation' }}
+      url: ${{ github.ref == 'refs/heads/main' && 'https://cast.rbcj.com.br' || 'https://hmlcast.rbcj.com.br' }}
+    # One deploy per environment at a time; a newer push waits for the current one.
+    concurrency:
+      group: deploy-${{ github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve target
+        env:
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          case "$REF" in
+            refs/heads/main) env=prod; domain=cast.rbcj.com.br;    port=8080 ;;
+            refs/heads/dev)  env=hml;  domain=hmlcast.rbcj.com.br; port=8081 ;;
+            *) echo "no deploy target for $REF" >&2; exit 1 ;;
+          esac
+          {
+            printf 'DEPLOY_ENV=%s\n' "$env"
+            printf 'DEPLOY_DOMAIN=%s\n' "$domain"
+            printf 'DEPLOY_PORT=%s\n' "$port"
+            # Same short sha tag docker/metadata-action pushed (type=sha, 7 chars).
+            printf 'IMAGE_TAG=sha-%s\n' "${SHA::7}"
+          } >> "$GITHUB_ENV"
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+
+      - name: Deploy to server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          tar -C deploy -cf - docker-compose.yml deploy.sh |
+            ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" \
+              "d=\$(mktemp -d) && tar -C \"\$d\" -xf - && sh \"\$d/deploy.sh\" ${DEPLOY_ENV} ${IMAGE_TAG} ${DEPLOY_DOMAIN} ${DEPLOY_PORT}; rc=\$?; rm -rf \"\$d\"; exit \$rc"
+
+      - name: Check public URL
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS -o /dev/null "https://${DEPLOY_DOMAIN}/"; then
+              echo "https://${DEPLOY_DOMAIN}/ is up"; exit 0
+            fi
+            sleep 5
+          done
+          echo "https://${DEPLOY_DOMAIN}/ did not answer; check the proxy host in Nginx Proxy Manager" >&2
+          exit 1

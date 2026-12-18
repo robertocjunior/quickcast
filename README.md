@@ -96,15 +96,69 @@ Para transmitir a **Tela Inteira com o áudio do PC ignorando automaticamente o 
 - **Zero avisos ou popups de atualização** — nunca interrompe nem fica pedindo update.
 - **Exclusão nativa do Discord (Windows 10/11 WASAPI Process Loopback)**: exclui toda a árvore de processos de `Discord.exe` (`DiscordPTB.exe`, `DiscordCanary.exe`) automaticamente, mesmo se você abrir ou reiniciar o Discord no meio da transmissão.
 - **1 clique para transmitir**: clique duplo no ícone da bandeja (ou botão direito → *Iniciar transmissão*) já gera o código de 9 dígitos e copia o link curto (`https://seu-dns.com/123456789`) para a área de transferência. Quem assiste continua abrindo normalmente no navegador, sem instalar nada.
+- **Servidor padrão `https://cast.rbcj.com.br`**: o instalador já vem com esse endereço preenchido. Quem tem a própria instalação troca pelo seu domínio na tela *Servidor QuickCast* do instalador, ou depois em *Configurações* (botão direito no ícone da bandeja). Instalação silenciosa com outro servidor: rode `quickcast-agent.exe --configure-server https://cast.seudominio.com` após instalar.
+- **Build com outro servidor padrão**: `go build -ldflags "-X github.com/robertocjunior/quickcast/agent/internal/config.DefaultServerURL=https://cast.seudominio.com"` e `ISCC.exe /DDefaultServer=https://cast.seudominio.com agent\installer\quickcast.iss`.
 
 ---
+
+## Branches e ambientes
+
+| Branch | Imagem Docker | Ambiente | Endereço |
+| --- | --- | --- | --- |
+| `main` | `ghcr.io/robertocjunior/quickcast:latest` | Produção | https://cast.rbcj.com.br |
+| `dev` | `ghcr.io/robertocjunior/quickcast:dev` | Homologação | https://hmlcast.rbcj.com.br |
+
+Fluxo de trabalho:
+
+1. Desenvolva e faça push na `dev`. A homologação é atualizada sozinha em `hmlcast.rbcj.com.br`.
+2. Validou? Leve para a `main` (`git checkout main && git merge --ff-only dev && git push`). A produção é atualizada sozinha em `cast.rbcj.com.br`.
+3. Release com binários e instalador continua saindo só com tag `v*` (ver abaixo).
+
+O instalador Windows gerado pelo workflow *Agent* a partir da `dev` já vem apontado para `https://hmlcast.rbcj.com.br`; o da `main` e o das releases, para `https://cast.rbcj.com.br`.
+
+## Deploy automático (GitHub Actions)
+
+Todo push na `main` ou na `dev` que mexe no servidor (`**.go`, `web/**`, `Dockerfile`, `deploy/**`) roda o workflow **Docker**: testa, publica a imagem e, no job `deploy`, entra por SSH no servidor e sobe a versão recém-publicada (tag exata `sha-<commit>`).
+
+No servidor cada ambiente fica em uma pasta própria, criada pelo próprio deploy (`deploy/deploy.sh`):
+
+| Ambiente | Pasta | Container | Porta (só `127.0.0.1`) |
+| --- | --- | --- | --- |
+| Produção | `/opt/docker/quickcast/prod` | `quickcast-prod` | `8080` |
+| Homologação | `/opt/docker/quickcast/hml` | `quickcast-hml` | `8081` |
+
+O deploy espera o *healthcheck* do container ficar `healthy` e depois confere se o endereço público responde. Se falhar, o job mostra os últimos logs do container.
+
+Ajustes que o deploy não controla (TURN, `MAX_ROOMS`, `MAX_VIEWERS`, `MEM_LIMIT`) ficam em `/opt/docker/quickcast/<prod|hml>/override.env` no servidor e são mantidos a cada deploy.
+
+### Secrets do repositório
+
+| Secret | Conteúdo |
+| --- | --- |
+| `DEPLOY_HOST` | IP ou DNS do servidor |
+| `DEPLOY_USER` | Usuário SSH (precisa rodar `docker`) |
+| `DEPLOY_SSH_KEY` | Chave privada SSH exclusiva do deploy (a pública vai no `~/.ssh/authorized_keys` do servidor) |
+| `DEPLOY_KNOWN_HOSTS` | Saída de `ssh-keyscan <servidor>` (o deploy recusa host desconhecido) |
+
+### Proxy hosts no Nginx Proxy Manager
+
+O NPM roda em `network_mode: host`, então aponta direto para `127.0.0.1`:
+
+| Domain Names | Scheme | Forward Hostname/IP | Forward Port | Websockets Support | SSL |
+| --- | --- | --- | --- | --- | --- |
+| `cast.rbcj.com.br` | `http` | `127.0.0.1` | `8080` | Ativado | Let's Encrypt + Force SSL + HTTP/2 |
+| `hmlcast.rbcj.com.br` | `http` | `127.0.0.1` | `8081` | Ativado | Let's Encrypt + Force SSL + HTTP/2 |
+
+### Rodar o deploy manualmente
+
+Em **Actions → Docker → Run workflow**, escolha a branch (`main` ou `dev`).
 
 ## CI/CD e Segurança
 
 Seguindo os padrões de CI/CD de [`navi`](https://github.com/robertocjunior/navi):
 
-- **CI (`.github/workflows/ci.yml`)**: verifica `gofmt`, `go vet`, `go test -race`, `govulncheck` e build da imagem Docker em todo push/PR.
-- **Docker (`.github/workflows/docker.yml`)**: a cada push na `main`, executa testes + `govulncheck`, publica a imagem multi-arch (`linux/amd64`, `linux/arm64`) em `ghcr.io/robertocjunior/quickcast:latest` e anexa atestado de proveniência **Sigstore / SLSA**.
+- **CI (`.github/workflows/ci.yml`)**: verifica `gofmt`, `go vet`, `go test -race`, `govulncheck` e build da imagem Docker em todo push na `main`/`dev` e em PRs.
+- **Docker (`.github/workflows/docker.yml`)**: a cada push na `main` ou na `dev`, executa testes + `govulncheck`, publica a imagem multi-arch (`linux/amd64`, `linux/arm64`) em `ghcr.io/robertocjunior/quickcast` (`:latest` na `main`, `:dev` na `dev`, mais `:sha-<commit>`), anexa atestado de proveniência **Sigstore / SLSA** e faz o deploy automático (ver [Deploy automático](#deploy-automático-github-actions)).
 - **Release (`.github/workflows/release.yml`)**: ao criar uma tag semver (`git tag v0.1.0 && git push origin v0.1.0`), publica os binários estáticos, a imagem Docker versionada e os atestados SLSA na GitHub Release.
 - Todas as GitHub Actions são fixadas por SHA de commit com permissões mínimas por job.
 

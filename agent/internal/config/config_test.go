@@ -33,7 +33,7 @@ func TestSaveAndLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load missing file error: %v", err)
 	}
-	if !cfg.ExcludeDiscord || cfg.Quality != "1080p30" {
+	if !cfg.ExcludeDiscord || cfg.Quality != "1080p30" || cfg.ServerURL != DefaultServerURL {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 

@@ -1,0 +1,32 @@
+# Compose used by the automatic deploy (.github/workflows/docker.yml).
+# One copy per environment, each with its own .env written by the workflow:
+#   /opt/docker/quickcast/prod  (branch main -> cast.rbcj.com.br,    127.0.0.1:8080)
+#   /opt/docker/quickcast/hml   (branch dev  -> hmlcast.rbcj.com.br, 127.0.0.1:8081)
+# The port only listens on 127.0.0.1: the reverse proxy (Nginx Proxy Manager
+# in host network mode) is the single public entry point.
+services:
+  quickcast:
+    image: ghcr.io/robertocjunior/quickcast:${IMAGE_TAG:?IMAGE_TAG missing}
+    container_name: quickcast-${ENV_NAME:?ENV_NAME missing}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:?APP_PORT missing}:8080"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN missing}
+      MAX_ROOMS: ${MAX_ROOMS:-100}
+      MAX_VIEWERS: ${MAX_VIEWERS:-16}
+      STUN_URLS: ${STUN_URLS:-stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}
+      TURN_URL: ${TURN_URL:-}
+      TURN_USERNAME: ${TURN_USERNAME:-}
+      TURN_CREDENTIAL: ${TURN_CREDENTIAL:-}
+    mem_limit: ${MEM_LIMIT:-128m}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
