@@ -6,6 +6,8 @@
   const I18N = {
     "pt-BR": {
       pageTitle: "QuickCast — Compartilhamento de tela",
+      liveTitle: "AO VIVO",
+      pausedLabel: "Pausado",
       live: "AO VIVO",
       insecureContextWarning: "A captura de tela exige HTTPS (ou localhost). Acesse usando seu domínio seguro.",
       heroTitle: "Compartilhe sua tela",
@@ -81,6 +83,8 @@
     },
     "en": {
       pageTitle: "QuickCast — Screen Sharing",
+      liveTitle: "LIVE",
+      pausedLabel: "Paused",
       live: "LIVE",
       insecureContextWarning: "Screen capture requires HTTPS (or localhost). Open this app through your secure domain.",
       heroTitle: "Share your screen",
@@ -258,6 +262,8 @@
     remoteVideo: document.getElementById("remoteVideo"),
     unmutePrompt: document.getElementById("unmutePrompt"),
     viewerOverlay: document.getElementById("viewerOverlay"),
+    viewerPaused: document.getElementById("viewerPaused"),
+    favicon: document.querySelector('link[rel="icon"]'),
     viewerSpinner: document.getElementById("viewerSpinner"),
     viewerOverlayIcon: document.getElementById("viewerOverlayIcon"),
     viewerOverlayTitle: document.getElementById("viewerOverlayTitle"),
@@ -280,7 +286,7 @@
 
   function applyI18n() {
     document.documentElement.lang = state.lang;
-    document.title = t("pageTitle");
+    updateLiveIndicator();
     el.langLabel.textContent = state.lang === "pt-BR" ? "PT-BR" : "EN";
     document.querySelectorAll("[data-i18n]").forEach((node) => {
       const key = node.getAttribute("data-i18n");
@@ -376,6 +382,20 @@
     }
   }
 
+  // While broadcasting, the tab shows a red icon and the title starts with
+  // "AO VIVO", which is also what the Windows taskbar preview shows.
+  const FAVICON_LIVE = "/static/favicon-live.svg";
+  let faviconIdle = "";
+
+  function updateLiveIndicator() {
+    const live = state.mode === "host";
+    document.title = live ? `● ${t("liveTitle")} · ${t("pageTitle")}` : t("pageTitle");
+    if (!el.favicon) return;
+    if (!faviconIdle) faviconIdle = el.favicon.getAttribute("href");
+    const href = live ? FAVICON_LIVE : faviconIdle;
+    if (el.favicon.getAttribute("href") !== href) el.favicon.setAttribute("href", href);
+  }
+
   function setView(mode) {
     state.mode = mode;
     el.viewHome.hidden = mode !== "home";
@@ -383,6 +403,7 @@
     el.viewViewer.hidden = mode !== "viewer";
     el.topbarLivePill.hidden = mode !== "host";
     document.body.dataset.view = mode;
+    updateLiveIndicator();
     if (mode === "viewer") {
       showViewerControls();
     } else {
@@ -722,6 +743,7 @@
         case "viewer_joined":
           updateViewerCountText(msg.viewerCount || state.hostPeers.size + 1);
           await createOfferForViewer(msg.peerId);
+          if (state.videoPaused) sendPauseState(msg.peerId);
           break;
         case "viewer_left":
           closeHostPeer(msg.peerId);
@@ -924,6 +946,13 @@
       tr.enabled = !state.videoPaused;
     });
     updatePauseButtonUI();
+    for (const peerId of state.hostPeers.keys()) sendPauseState(peerId);
+  }
+
+  // Tells one viewer whether the video is paused, so it can show "Pausado".
+  function sendPauseState(peerId) {
+    if (!peerId || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+    state.ws.send(JSON.stringify({ type: "state", target: peerId, paused: state.videoPaused }));
   }
 
   function stopHosting(sendEndSignal) {
@@ -1028,6 +1057,10 @@
     el.viewerOverlay.hidden = true;
   }
 
+  function setViewerPaused(paused) {
+    el.viewerPaused.hidden = !paused;
+  }
+
   function connectViewerSignaling(code) {
     const ws = new WebSocket(wsURL());
     state.ws = ws;
@@ -1056,6 +1089,9 @@
           break;
         case "ice":
           await handleViewerICE(msg.candidate);
+          break;
+        case "state":
+          setViewerPaused(msg.paused === true);
           break;
         case "stream_ended":
           state.viewerEnded = true;
@@ -1384,6 +1420,7 @@
     el.remoteVideo.srcObject = null;
     el.unmutePrompt.hidden = true;
     el.viewerStats.hidden = true;
+    setViewerPaused(false);
   }
 
   function leaveViewer() {

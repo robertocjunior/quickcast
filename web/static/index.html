@@ -291,6 +291,14 @@
           <div class="viewer-stage" id="viewerStage">
             <video id="remoteVideo" autoplay playsinline></video>
 
+            <div class="viewer-paused" id="viewerPaused" hidden>
+              <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <rect x="5" y="4" width="3.2" height="12"></rect>
+                <rect x="11.8" y="4" width="3.2" height="12"></rect>
+              </svg>
+              <span data-i18n="pausedLabel">Pausado</span>
+            </div>
+
             <div class="viewer-hud" id="viewerHud">
               <div class="viewer-meta">
                 <span class="hud-chip" id="viewerStatusPill">

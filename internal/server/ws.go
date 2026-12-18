@@ -28,6 +28,7 @@ type signalMessage struct {
 	From        string          `json:"from,omitempty"`
 	PeerID      string          `json:"peerId,omitempty"`
 	ViewerCount *int            `json:"viewerCount,omitempty"`
+	Paused      *bool           `json:"paused,omitempty"`
 	SDP         json.RawMessage `json:"sdp,omitempty"`
 	Candidate   json.RawMessage `json:"candidate,omitempty"`
 	Message     string          `json:"message,omitempty"`
@@ -231,6 +232,20 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 					Candidate: msg.Candidate,
 				}))
 			}
+		case "state":
+			// Host tells one viewer whether the video is paused.
+			if !isHost || msg.Target == "" || msg.Paused == nil {
+				continue
+			}
+			target := s.rooms.GetViewer(code, msg.Target)
+			if target == nil {
+				continue
+			}
+			target.Send(mustMarshal(signalMessage{
+				Type:   "state",
+				From:   "host",
+				Paused: msg.Paused,
+			}))
 		case "answer":
 			if !isHost {
 				host := s.rooms.GetHost(code)

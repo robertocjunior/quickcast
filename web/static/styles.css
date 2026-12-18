@@ -1174,6 +1174,35 @@ body[data-view="viewer"] .main-container {
   to { opacity: 1; transform: translate(-50%, -50%); }
 }
 
+/* Shown to viewers while the presenter has paused the video. Sits under the
+   HUD and controls so they stay usable. */
+.viewer-paused {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(8, 8, 14, 0.82);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3.2vw, 34px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.viewer-paused[hidden] {
+  display: none;
+}
+
+.viewer-paused svg {
+  width: 44px;
+  height: 44px;
+}
+
 .viewer-overlay {
   position: absolute;
   inset: 0;

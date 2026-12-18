@@ -224,6 +224,27 @@ func TestWebRTCSignalingEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected offer message: %+v", gotOffer)
 	}
 
+	// Host pauses the video -> viewer receives the paused state.
+	if err := hostWS.WriteJSON(map[string]any{
+		"type":   "state",
+		"target": peerID,
+		"paused": true,
+	}); err != nil {
+		t.Fatalf("host state write error: %v", err)
+	}
+	var gotState map[string]any
+	if err := viewerWS.ReadJSON(&gotState); err != nil {
+		t.Fatalf("viewer state read error: %v", err)
+	}
+	if gotState["type"] != "state" || gotState["from"] != "host" || gotState["paused"] != true {
+		t.Fatalf("unexpected state message: %+v", gotState)
+	}
+
+	// A viewer cannot send state to anyone.
+	if err := viewerWS.WriteJSON(map[string]any{"type": "state", "target": peerID, "paused": false}); err != nil {
+		t.Fatalf("viewer state write error: %v", err)
+	}
+
 	// Viewer sends SDP answer -> host receives it.
 	if err := viewerWS.WriteJSON(map[string]any{
 		"type": "answer",
